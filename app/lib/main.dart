@@ -10,6 +10,8 @@ import 'state/history_store.dart';
 import 'state/job_controller.dart';
 import 'state/settings_store.dart';
 import 'state/speaker_store.dart';
+import 'state/teacher_state.dart';
+import 'state/vocabulary_store.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -29,17 +31,26 @@ Future<void> main() async {
   final settingsBox = await Hive.openBox(SettingsStore.boxName);
   final historyBox = await Hive.openBox(HistoryStore.boxName);
   final speakersBox = await Hive.openBox(SpeakerStore.boxName);
+  final vocabBox = await Hive.openBox(VocabularyStore.boxName);
 
+  final apiKeys = ApiKeys();
   final settings = SettingsStore(settingsBox);
   final history = HistoryStore(historyBox)..seedIfEmpty(sampleHistory);
   final speakers = SpeakerStore(speakersBox);
-  final jobController = JobController(apiKeys: ApiKeys(), history: history);
+  final jobController = JobController(apiKeys: apiKeys, history: history);
+  final vocabStore = VocabularyStore(vocabBox);
+  final teacherState = TeacherState(
+    apiKeys: apiKeys,
+    vocabularyStore: vocabStore,
+  );
 
   runApp(LanguageTeacherApp(
     settings: settings,
     history: history,
     speakers: speakers,
     jobController: jobController,
+    vocabStore: vocabStore,
+    teacherState: teacherState,
   ));
 }
 
@@ -50,12 +61,16 @@ class LanguageTeacherApp extends StatelessWidget {
     required this.history,
     required this.speakers,
     required this.jobController,
+    required this.vocabStore,
+    required this.teacherState,
   });
 
   final SettingsStore settings;
   final HistoryStore history;
   final SpeakerStore speakers;
   final JobController jobController;
+  final VocabularyStore vocabStore;
+  final TeacherState teacherState;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +80,8 @@ class LanguageTeacherApp extends StatelessWidget {
         ChangeNotifierProvider<HistoryStore>.value(value: history),
         ChangeNotifierProvider<SpeakerStore>.value(value: speakers),
         ChangeNotifierProvider<JobController>.value(value: jobController),
+        ChangeNotifierProvider<VocabularyStore>.value(value: vocabStore),
+        ChangeNotifierProvider<TeacherState>.value(value: teacherState),
       ],
       child: MaterialApp(
         title: 'Language Teacher',

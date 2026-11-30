@@ -9,6 +9,8 @@ import 'screens/speaker_enrollment_screen.dart';
 import 'screens/synthesizing_screen.dart';
 import 'screens/transcription_screen.dart';
 import 'screens/language_hints_screen.dart';
+import 'screens/teacher_screen.dart';
+import 'screens/review_screen.dart';
 
 /// Named routes for the whole design flow.
 class Routes {
@@ -23,6 +25,8 @@ class Routes {
   static const transcription = '/transcription';
   static const hints = '/hints';
   static const enroll = '/enroll';
+  static const teacher = '/teacher';
+  static const review = '/review';
 
   static Map<String, WidgetBuilder> map = {
     home: (_) => const HomeScreen(),
@@ -34,5 +38,7 @@ class Routes {
     transcription: (_) => const TranscriptionScreen(),
     hints: (_) => const LanguageHintsScreen(),
     enroll: (_) => const SpeakerEnrollmentScreen(),
+    teacher: (_) => const TeacherScreen(),
+    review: (_) => const ReviewScreen(),
   };
 }

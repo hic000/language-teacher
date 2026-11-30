@@ -55,6 +55,36 @@ class AppType {
         letterSpacing: 1.6,
         color: color ?? AppColors.onSurfaceVariant,
       );
+
+  static TextStyle titleLarge({Color? color}) => GoogleFonts.spaceGrotesk(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: color ?? AppColors.onSurface,
+      );
+
+  static TextStyle labelLarge({Color? color}) => GoogleFonts.dmSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: color ?? AppColors.onSurface,
+      );
+
+  static TextStyle labelSmall({Color? color}) => GoogleFonts.dmSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: color ?? AppColors.onSurfaceVariant,
+      );
+
+  static TextStyle bodyMedium({Color? color}) => GoogleFonts.dmSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: color ?? AppColors.onSurface,
+      );
+
+  static TextStyle bodySmall({Color? color}) => GoogleFonts.dmSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        color: color ?? AppColors.onSurfaceVariant,
+      );
 }
 
 class AppTheme {
