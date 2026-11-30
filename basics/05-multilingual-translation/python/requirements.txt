@@ -1,9 +1,0 @@
-# Speechmatics Real-Time SDK
-speechmatics-rt>=1.1.0
-
-# Microphone support
-pyaudio>=0.2.14
-
-# Utilities
-python-dotenv>=1.2.2
-typing_extensions>=4.15.0

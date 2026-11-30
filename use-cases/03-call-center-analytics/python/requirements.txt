@@ -1,4 +1,0 @@
-# Direct dependencies only
-
-python-dotenv>=1.2.2
-speechmatics-batch>=0.5.0

@@ -1,5 +1,0 @@
-# Speechmatics RT SDK (multi-channel diarization)
-speechmatics-rt>=1.1.0
-
-# Environment management
-python-dotenv>=1.2.2

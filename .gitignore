@@ -1,124 +1,28 @@
-# Python
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-# Anchored to repo root so these Python build-artifact rules don't match
-# nested JS/TS source dirs (e.g. client/src/lib/) in multi-language examples.
-/lib/
-/lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Virtual Environment
-venv/
-.venv/
-
-# uv lock files
-uv.lock
-env/
-.env/
-ENV/
-env.bak/
-venv.bak/
-virtualenv/
-.virtualenv/
-
-# PyCharm
-.idea/
-
-# VS Code
-.vscode/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# pyenv
-.python-version
-
 # Environment variables
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# macOS
+# Flutter / Dart build artifacts
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+
+# IDE & OS
+.idea/
+.vscode/
 .DS_Store
 .AppleDouble
 .LSOverride
-
-# Windows
 Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 
-# Output files from examples
-output/
-*.srt
-*.vtt
-
-# JSON output from transcription examples (but NOT package.json or tooling config)
-*.json
-!package.json
-!package-lock.json
-# JS/TS tooling config that must stay tracked (multi-language examples)
-!tsconfig.json
-!tsconfig.*.json
-!jsconfig.json
-!biome.json
-!components.json
-!vercel.json
-
-
-# Logs
+# Logs & temporary outputs
 *.log
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-integrations/livekit/01-simple-voice-assistant/python/.models/
-
-use-cases/06-medical-assistant/.models/
-
-basics/11-voice-api-explorer/assets/sample_mono.wav
-
-basics/11-voice-api-explorer/python/sample.wav
-
-basics/11-voice-api-explorer/python/test_mulaw.py
-
-basics/08-voice-agent-turn-detection/python/.models/
-
-integrations/livekit/02-telephony-twilio/python/.models/
+output/
+coverage/
