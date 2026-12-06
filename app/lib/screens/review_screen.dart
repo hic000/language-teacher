@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vocabulary_card.dart';
+import '../state/study_stats_store.dart';
 import '../state/vocabulary_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -11,11 +12,8 @@ import '../widgets/speech_bottom_nav.dart';
 
 /// SRS Review screen — shows due cards one at a time (Leitner flash-card style).
 ///
-/// Flow:
-///   1. Front: show word + phonetic
-///   2. User taps "Cevabı Göster"
-///   3. Back: show meaning + example
-///   4. User taps "Biliyorum" or "Bilmiyorum" → next card
+/// Snapshots the due queue once at session start so marking cards known/unknown
+/// never shifts indices mid-session.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key});
 
@@ -24,69 +22,83 @@ class ReviewScreen extends StatefulWidget {
 }
 
 class _ReviewScreenState extends State<ReviewScreen> {
+  List<VocabularyCard> _queue = [];
+  final List<VocabularyCard> _retryQueue = [];
+  bool _initialized = false;
   int _index = 0;
+  int _knownCount = 0;
+  int _unknownCount = 0;
   bool _flipped = false;
   bool _done = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    _queue = List<VocabularyCard>.from(context.read<VocabularyStore>().dueNow);
+    if (_queue.isEmpty) {
+      _done = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Consumer<VocabularyStore>(
-      builder: (context, store, _) {
-        final due = store.dueNow;
+    final store = context.watch<VocabularyStore>();
 
-        if (due.isEmpty || _done) {
-          return _buildDone(context, store);
-        }
+    if (_done || _queue.isEmpty || _index >= _queue.length) {
+      return _buildDone(context, store);
+    }
 
-        // Guard index
-        if (_index >= due.length) {
-          return _buildDone(context, store);
-        }
+    final card = _queue[_index];
 
-        final card = due[_index];
-
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: const BrandTopBar(),
-          bottomNavigationBar: const SpeechBottomNav(current: SpeechTab.none),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: Column(
-                children: [
-                  // Progress indicator
-                  _ProgressBar(current: _index, total: due.length),
-                  const SizedBox(height: 20),
-                  // Flash card
-                  Expanded(child: _FlashCard(card: card, flipped: _flipped)),
-                  const SizedBox(height: 20),
-                  // Action buttons
-                  if (!_flipped)
-                    _RevealButton(onTap: () => setState(() => _flipped = true))
-                  else
-                    _AnswerButtons(
-                      onKnown: () => _advance(store, card, known: true),
-                      onUnknown: () => _advance(store, card, known: false),
-                    ),
-                ],
-              ),
-            ),
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: const BrandTopBar(leading: TopBarLeading.back),
+      bottomNavigationBar: const SpeechBottomNav(current: SpeechTab.none),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            children: [
+              _ProgressBar(current: _index, total: _queue.length),
+              const SizedBox(height: 20),
+              Expanded(child: _FlashCard(card: card, flipped: _flipped)),
+              const SizedBox(height: 20),
+              if (!_flipped)
+                _RevealButton(onTap: () => setState(() => _flipped = true))
+              else
+                _AnswerButtons(
+                  onKnown: () => _advance(store, card, known: true),
+                  onUnknown: () => _advance(store, card, known: false),
+                ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  void _advance(VocabularyStore store, VocabularyCard card, {required bool known}) {
+  void _advance(
+    VocabularyStore store,
+    VocabularyCard card, {
+    required bool known,
+  }) {
     if (known) {
       store.markKnown(card);
+      _knownCount++;
     } else {
       store.markUnknown(card);
+      _unknownCount++;
+      _retryQueue.add(card);
     }
+    context.read<StudyStatsStore>().recordReview();
 
-    final due = store.dueNow;
-    if (_index + 1 >= due.length) {
-      setState(() => _done = true);
+    if (_index + 1 >= _queue.length) {
+      setState(() {
+        _flipped = false;
+        _done = true;
+      });
     } else {
       setState(() {
         _index++;
@@ -95,10 +107,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
+  void _retryUnknown() {
+    setState(() {
+      _queue = List<VocabularyCard>.from(_retryQueue);
+      _retryQueue.clear();
+      _index = 0;
+      _knownCount = 0;
+      _unknownCount = 0;
+      _flipped = false;
+      _done = false;
+    });
+  }
+
   Widget _buildDone(BuildContext context, VocabularyStore store) {
+    final reviewed = _knownCount + _unknownCount;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: const BrandTopBar(),
+      appBar: const BrandTopBar(leading: TopBarLeading.back),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -106,22 +131,40 @@ class _ReviewScreenState extends State<ReviewScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Symbols.celebration, size: 72, color: AppColors.primary),
+                const Icon(
+                  Symbols.celebration,
+                  size: 72,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(height: 20),
                 Text(
-                  'Oturum Tamamlandı!',
+                  reviewed == 0 ? 'Tekrar Bekleyen Kelime Yok' : 'Oturum Tamamlandı!',
                   style: AppType.titleLarge(color: AppColors.onSurface),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Kelime bankasında toplam ${store.totalCount} kelime var.\n'
-                  '${store.mastered.length} tanesi zaten ustalaşıldı.',
+                  reviewed > 0
+                      ? '$reviewed kart tekrar edildi ($_knownCount bildin, $_unknownCount tekrar).\n'
+                          'Bankada toplam ${store.totalCount} kelime, ${store.mastered.length} ustalaşılmış.'
+                      : 'Kelime bankasında toplam ${store.totalCount} kelime var.\n'
+                          '${store.mastered.length} tanesi ustalaşıldı.',
                   style: AppType.bodyMedium(color: AppColors.onSurfaceVariant),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 28),
-                FilledButton.icon(
+                if (_retryQueue.isNotEmpty) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Symbols.refresh),
+                    label: Text('Bilmediklerimi Tekrar Et (${_retryQueue.length})'),
+                    onPressed: _retryUnknown,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                OutlinedButton.icon(
                   icon: const Icon(Symbols.arrow_back),
                   label: const Text('Geri Dön'),
                   onPressed: () => Navigator.of(context).pop(),
@@ -149,7 +192,7 @@ class _ProgressBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('$current / $total',
+            Text('${current + 1} / $total',
                 style: AppType.bodySmall(color: AppColors.onSurfaceVariant)),
             Text('${total - current} kaldı',
                 style: AppType.bodySmall(color: AppColors.onSurfaceVariant)),
@@ -159,7 +202,7 @@ class _ProgressBar extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
-            value: total == 0 ? 0 : current / total,
+            value: total == 0 ? 0 : (current + 1) / total,
             backgroundColor: AppColors.outlineVariant,
             color: AppColors.primary,
             minHeight: 6,
@@ -178,11 +221,11 @@ class _FlashCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 250),
       transitionBuilder: (child, anim) =>
           FadeTransition(opacity: anim, child: child),
       child: Container(
-        key: ValueKey(flipped),
+        key: ValueKey('${card.id}_$flipped'),
         width: double.infinity,
         decoration: BoxDecoration(
           color: AppColors.surface,
@@ -210,21 +253,23 @@ class _FlashCard extends StatelessWidget {
               Text(
                 card.word,
                 style: const TextStyle(
-                  fontSize: 40,
+                  fontSize: 38,
                   fontWeight: FontWeight.w700,
                   color: AppColors.onSurface,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 10),
-              Text(
-                card.phonetic,
-                style: const TextStyle(
-                  fontSize: 20,
-                  color: AppColors.onSurfaceVariant,
+              if (card.phonetic.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  card.phonetic,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
+              ],
               const SizedBox(height: 16),
               _MasteryBadge(mastery: card.mastery),
             ],
@@ -273,7 +318,14 @@ class _MasteryBadge extends StatelessWidget {
   const _MasteryBadge({required this.mastery});
   final int mastery;
 
-  static const _labels = ['Yeni', 'Başlangıç', 'Orta', 'İyi', 'Güçlü', 'Ustalaşıldı'];
+  static const _labels = [
+    'Yeni',
+    'Başlangıç',
+    'Orta',
+    'İyi',
+    'Güçlü',
+    'Ustalaşıldı',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -304,8 +356,11 @@ class _RevealButton extends StatelessWidget {
         label: const Text('Cevabı Göster'),
         onPressed: onTap,
         style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
       ),
     );
@@ -324,14 +379,17 @@ class _AnswerButtons extends StatelessWidget {
         Expanded(
           child: OutlinedButton.icon(
             icon: const Icon(Symbols.close, color: AppColors.error),
-            label: const Text('Bilmiyorum',
-                style: TextStyle(color: AppColors.error)),
+            label: const Text(
+              'Bilmiyorum',
+              style: TextStyle(color: AppColors.error),
+            ),
             onPressed: onUnknown,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               side: const BorderSide(color: AppColors.error),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           ),
         ),
@@ -342,9 +400,11 @@ class _AnswerButtons extends StatelessWidget {
             label: const Text('Biliyorum'),
             onPressed: onKnown,
             style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           ),
         ),

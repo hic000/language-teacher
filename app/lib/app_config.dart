@@ -17,6 +17,8 @@ class AppConfig {
   static const googleTranslateUrl =
       'https://translation.googleapis.com/language/translate/v2';
 
-  // Optional build-time key: flutter run --dart-define=SM_API_KEY=...
+  // Optional build-time keys:
+  //   flutter run --dart-define=SM_API_KEY=... --dart-define=GEMINI_API_KEY=...
   static const smKeyFromDefine = String.fromEnvironment('SM_API_KEY');
+  static const geminiKeyFromDefine = String.fromEnvironment('GEMINI_API_KEY');
 }

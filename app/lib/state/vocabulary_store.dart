@@ -23,7 +23,8 @@ class VocabularyStore extends ChangeNotifier {
         }
       })
       .whereType<VocabularyCard>()
-      .toList();
+      .toList()
+    ..sort((a, b) => b.lastSeen.compareTo(a.lastSeen));
 
   List<VocabularyCard> get dueNow =>
       all.where((c) => c.isDue && !c.isMastered).toList()
@@ -32,6 +33,9 @@ class VocabularyStore extends ChangeNotifier {
   List<VocabularyCard> get mastered => all.where((c) => c.isMastered).toList();
 
   int get totalCount => _box.length;
+  int get dueCount => dueNow.length;
+
+  bool contains(String id) => _box.containsKey(id);
 
   void upsert(VocabularyCard card) {
     _box.put(card.id, jsonEncode(card.toMap()));
@@ -39,6 +43,7 @@ class VocabularyStore extends ChangeNotifier {
   }
 
   void upsertAll(List<VocabularyCard> cards) {
+    if (cards.isEmpty) return;
     for (final c in cards) {
       _box.put(c.id, jsonEncode(c.toMap()));
     }

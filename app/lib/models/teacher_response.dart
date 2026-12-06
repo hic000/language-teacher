@@ -28,20 +28,26 @@ class TeacherResponse {
     String motherLang,
   ) {
     final rawVocab = json['vocabulary'] as List? ?? [];
-    final cards = rawVocab.map((v) {
-      final m = v as Map<String, dynamic>;
-      return VocabularyCard(
-        id: '${sessionId}_${m['word'] ?? ''}',
-        word: m['word'] as String? ?? '',
+    final cards = <VocabularyCard>[];
+    for (var i = 0; i < rawVocab.length; i++) {
+      final raw = rawVocab[i];
+      if (raw is! Map) continue;
+      final m = Map<String, dynamic>.from(raw);
+      final word = (m['word'] as String? ?? '').trim();
+      if (word.isEmpty) continue;
+      final normalized = word.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
+      cards.add(VocabularyCard(
+        id: '${sessionId}_$normalized',
+        word: word,
         phonetic: m['phonetic'] as String? ?? '',
         meaning: m['meaning'] as String? ?? '',
         example: m['example'] as String? ?? '',
         targetLanguage: targetLang,
         motherLanguage: motherLang,
-        difficulty: (m['difficulty'] as num?)?.toInt() ?? 1,
+        difficulty: ((m['difficulty'] as num?)?.toInt() ?? 1).clamp(1, 5),
         sourceSessionId: sessionId,
-      );
-    }).toList();
+      ));
+    }
 
     return TeacherResponse(
       targetLanguage: json['target_language'] as String? ?? targetLang,

@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../models/history_item.dart';
 import '../routes.dart';
 import '../state/history_store.dart';
+import '../state/study_stats_store.dart';
+import '../state/vocabulary_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/job_id_pill.dart';
@@ -59,7 +61,9 @@ class _HomeScreenState extends State<HomeScreen>
   List<Widget> _batchContent(BuildContext context) => [
         const SizedBox(height: 16),
         _hero(context),
-        const SizedBox(height: 56),
+        const SizedBox(height: 28),
+        _teacherHubCard(context),
+        const SizedBox(height: 32),
         Row(
           children: [
             Expanded(
@@ -391,6 +395,71 @@ class _HomeScreenState extends State<HomeScreen>
                 ? AppType.mono(size: 10, color: AppColors.onSurfaceVariant)
                 : AppType.body(size: 10, color: AppColors.onSurfaceVariant)),
       );
+
+  Widget _teacherHubCard(BuildContext context) {
+    final vocab = context.watch<VocabularyStore>();
+    final stats = context.watch<StudyStatsStore>();
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Symbols.school, size: 20, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(
+                'LANGUAGE TEACHER',
+                style: AppType.labelCaps(size: 11, color: AppColors.primary),
+              ),
+              const Spacer(),
+              if (stats.currentStreak > 0)
+                _miniPill('${stats.currentStreak} GÜN SERİ', mono: true),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Sesli veya yazılı sor, kelime kartlarını biriktir ve aralıklı tekrarla pekiştir.',
+            style: AppType.body(size: 14, color: AppColors.onSurfaceVariant, height: 1.45),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Symbols.school, size: 18),
+                  label: const Text('Öğretmen'),
+                  onPressed: () =>
+                      Navigator.pushReplacementNamed(context, Routes.teacher),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Symbols.menu_book, size: 18),
+                  label: Text(
+                    vocab.dueCount > 0
+                        ? 'Tekrar (${vocab.dueCount})'
+                        : 'Kelimeler (${vocab.totalCount})',
+                  ),
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    vocab.dueCount > 0 ? Routes.review : Routes.vocab,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _card({required Widget child, VoidCallback? onTap}) {
     return InkWell(

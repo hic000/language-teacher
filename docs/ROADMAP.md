@@ -89,26 +89,32 @@ language-teacher/
 - [x] **0.5** `app/pubspec.yaml` (`language_teacher`, `0.1.0+1`) güncellendi ve kullanılmayan `cupertino_icons` kaldırıldı
 - [x] **0.6** `.env.example` eklendi (`SPEECHMATICS_API_KEY`, `SM_API_KEY`, `GEMINI_API_KEY`)
 - [x] **0.7** `README.md` (TR/EN) ve `docs/ROADMAP.md` yazıldı
-- [ ] **0.8** Yeni GitHub reposuna (`hic000/language-teacher`) push edilmesi
+- [x] **0.8** Yeni GitHub reposuna (`hic000/language-teacher`) push edilmesi
 - [ ] **0.9** GitHub Actions `Build Flutter APK` workflow'unun CI'da başarıyla geçmesi
 
 ---
 
-## 6. PHASE 1 — TEACHER MODE (5-7 gün)
+## 6. PHASE 1 — TEACHER MODE (Tamamlanan + Kalanlar)
 
-**Hedef:** "Teacher" ekranı canlı — record → transcribe → Gemini teacher → structured JSON → history → vocabulary cards
+**Hedef:** "Teacher" ekranı canlı — record/text → transcribe → Gemini teacher → structured JSON → vocabulary cards
 
-- `lib/models/vocabulary_card.dart`
-- `lib/state/teacher_state.dart`
-- `lib/screens/teacher_screen.dart`
-- `lib/data/teacher_service.dart` (Gemini structured JSON)
-- `lib/widgets/vocabulary_card.dart`
+- [x] `lib/models/vocabulary_card.dart` + `lib/models/teacher_response.dart`
+- [x] `lib/state/teacher_state.dart` (metin sorusu + Speechmatics sesli soru akışı)
+- [x] `lib/screens/teacher_screen.dart` (dil seçimi, mikrofonla sesli soru, inline Gemini key girişi)
+- [x] `lib/data/teacher_service.dart` (Gemini structured JSON)
+- [x] `lib/widgets/vocabulary_card_widget.dart`
+- [ ] TTS playback (sistem TTS / Speechmatics TTS)
 
 ---
 
-## 7. PHASE 2 — VOCABULARY BANK + SRS (7-10 gün)
+## 7. PHASE 2 — VOCABULARY BANK + SRS
 
-**Hedef:** Kartlar → review ekranı → Leitner / SM-2 SRS (`vocabulary`, `reviews`, `sessions` Hive box'ları)
+**Hedef:** Kartlar → kelime bankası + review ekranı → Leitner SRS (`vocabulary`, `study_stats` Hive box'ları)
+
+- [x] `lib/state/vocabulary_store.dart` (`vocabulary` box + Leitner 0–5 seviyeleri)
+- [x] `lib/state/study_stats_store.dart` (`study_stats` box — günlük seri, bugün tekrar/öğrenilen)
+- [x] `lib/screens/vocabulary_bank_screen.dart` (arama, filtreleme, silme/geri al, istatistikler)
+- [x] `lib/screens/review_screen.dart` (flashcard oturumu, bilmediklerini tekrar et)
 
 | Seviye | Gecikme |
 |--------|---------|

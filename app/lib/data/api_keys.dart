@@ -29,6 +29,14 @@ class ApiKeys {
   Future<String?> translateKey(TranslateProvider p) async =>
       _nz(await _storage.read(key: _storageKeyFor(p)));
 
+  /// Resolves the Gemini API key: in-app value → `--dart-define=GEMINI_API_KEY`.
+  Future<String?> gemini() async =>
+      (await translateKey(TranslateProvider.gemini)) ??
+      _nz(AppConfig.geminiKeyFromDefine);
+
+  Future<void> setGemini(String value) =>
+      setTranslateKey(TranslateProvider.gemini, value);
+
   Future<void> setTranslateKey(TranslateProvider p, String value) =>
       _storage.write(key: _storageKeyFor(p), value: value.trim());
 

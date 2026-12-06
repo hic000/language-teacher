@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:language_teacher/models/teacher_response.dart';
-import 'package:language_teacher/models/vocabulary_card.dart';
 
 void main() {
   group('TeacherResponse.fromJson', () {
@@ -71,6 +70,18 @@ void main() {
         ..['vocabulary'] = <dynamic>[];
       final resp = TeacherResponse.fromJson(json, sessionId, 'en', 'tr');
       expect(resp.vocabulary, isEmpty);
+    });
+
+    test('skips blank vocabulary entries and clamps difficulty', () {
+      final json = Map<String, dynamic>.from(sampleJson)
+        ..['vocabulary'] = [
+          {'word': '   ', 'phonetic': '', 'meaning': 'x', 'example': '', 'difficulty': 1},
+          {'word': 'Hello World', 'phonetic': '', 'meaning': 'Merhaba', 'example': '', 'difficulty': 99},
+        ];
+      final resp = TeacherResponse.fromJson(json, sessionId, 'en', 'tr');
+      expect(resp.vocabulary.length, 1);
+      expect(resp.vocabulary.first.id, '${sessionId}_hello_world');
+      expect(resp.vocabulary.first.difficulty, 5);
     });
 
     test('initial mastery on each card is 0', () {

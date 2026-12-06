@@ -1,57 +1,172 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/api_keys.dart';
+import '../data/config_mapper.dart';
+import '../data/dto/job_status.dart';
+import '../data/speechmatics_client.dart';
 import '../data/teacher_service.dart';
-import '../data/translate_provider.dart';
+import '../data/transcript_parser.dart';
+import '../models/job_config.dart';
 import '../models/teacher_response.dart';
 import '../models/vocabulary_card.dart';
+import 'study_stats_store.dart';
 import 'vocabulary_store.dart';
 
-enum TeacherStatus { idle, loading, success, error }
+enum TeacherStatus { idle, transcribing, loading, success, error }
+
+/// Supported language options for Teacher Mode.
+class TeacherLanguage {
+  const TeacherLanguage(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+const teacherLanguages = [
+  TeacherLanguage('en', 'English'),
+  TeacherLanguage('tr', 'Türkçe'),
+  TeacherLanguage('de', 'Deutsch'),
+  TeacherLanguage('es', 'Español'),
+  TeacherLanguage('fr', 'Français'),
+  TeacherLanguage('it', 'Italiano'),
+  TeacherLanguage('ja', '日本語'),
+  TeacherLanguage('ar', 'العربية'),
+  TeacherLanguage('ru', 'Русский'),
+];
 
 /// ChangeNotifier that drives the Teacher screen.
 ///
 /// Responsibilities:
-///   1. Send a question to [TeacherService] (Gemini structured JSON).
-///   2. Store the latest [TeacherResponse].
-///   3. Forward new vocabulary cards to [VocabularyStore] on user request.
+///   1. Optionally transcribe voice audio via Speechmatics Batch STT.
+///   2. Send a question to [TeacherService] (Gemini structured JSON).
+///   3. Store the latest [TeacherResponse].
+///   4. Forward new vocabulary cards to [VocabularyStore] and update [StudyStatsStore].
 class TeacherState extends ChangeNotifier {
   TeacherState({
     required ApiKeys apiKeys,
     required VocabularyStore vocabularyStore,
+    StudyStatsStore? statsStore,
   })  : _apiKeys = apiKeys,
-        _vocabStore = vocabularyStore;
+        _vocabStore = vocabularyStore,
+        _statsStore = statsStore;
 
   final ApiKeys _apiKeys;
   final VocabularyStore _vocabStore;
+  final StudyStatsStore? _statsStore;
 
   // ---- public state ----
   TeacherStatus status = TeacherStatus.idle;
   String errorMessage = '';
+  bool missingGeminiKey = false;
+  bool missingSpeechmaticsKey = false;
+  String lastQuestion = '';
   TeacherResponse? response;
 
-  /// Language settings — changed from Settings screen.
+  /// Language settings — editable from TeacherScreen.
   String targetLanguage = 'en';
   String motherLanguage = 'tr';
 
   int _sessionCounter = 0;
 
-  /// Ask the teacher a question.
-  Future<void> ask(String question) async {
-    if (question.trim().isEmpty) return;
+  /// Save Gemini API key directly from an inline prompt.
+  Future<void> saveGeminiKey(String key) async {
+    await _apiKeys.setGemini(key);
+    missingGeminiKey = false;
+    notifyListeners();
+  }
 
-    status = TeacherStatus.loading;
+  /// Transcribe a recorded voice question with Speechmatics Batch, then ask Teacher.
+  Future<void> askFromAudio({
+    required List<int> audioBytes,
+    required String filename,
+    String region = 'eu1',
+  }) async {
+    if (audioBytes.isEmpty) return;
+
+    status = TeacherStatus.transcribing;
     errorMessage = '';
+    missingGeminiKey = false;
+    missingSpeechmaticsKey = false;
     response = null;
     notifyListeners();
 
-    // Reuse the gemini provider key slot from ApiKeys.
-    final key = await _apiKeys.translateKey(TranslateProvider.gemini);
+    final smKey = await _apiKeys.speechmatics();
+    if (smKey == null || smKey.isEmpty) {
+      status = TeacherStatus.error;
+      missingSpeechmaticsKey = true;
+      errorMessage =
+          'Sesli soru için Speechmatics API anahtarı gerekiyor. Ayarlar → API Erişimi bölümünden ekleyin veya sorunuzu yazarak gönderin.';
+      notifyListeners();
+      return;
+    }
+
+    final sm = SpeechmaticsClient(apiKey: smKey, region: region);
+    try {
+      final cfg = JobConfig(
+        model: 'omni-v1',
+        region: region,
+        languageMode: 'omnilingual',
+        languageHints: [
+          targetLanguage,
+          if (motherLanguage != targetLanguage) motherLanguage,
+        ],
+        diarization: false,
+      );
+      final jobId = await sm.submitJob(
+        audioBytes: audioBytes,
+        filename: filename,
+        config: ConfigMapper.build(cfg),
+      );
+      await for (final job in sm.pollUntilDone(jobId)) {
+        if (job.state == JobState.rejected) {
+          throw SpeechmaticsException(
+            job.error ?? 'Speechmatics ses kaydını işleyemedi.',
+          );
+        }
+        if (job.isDone) break;
+      }
+      final tjson = await sm.getTranscript(jobId);
+      final parsed = parseJsonV2(tjson, diarized: false);
+      final text = parsed.fullText.trim();
+      if (text.isEmpty) {
+        status = TeacherStatus.error;
+        errorMessage = 'Ses kaydında konuşma algılanamadı. Tekrar deneyin.';
+        notifyListeners();
+        return;
+      }
+      await ask(text);
+    } on SpeechmaticsException catch (e) {
+      status = TeacherStatus.error;
+      errorMessage = 'Ses çözümleme hatası: ${e.message}';
+      notifyListeners();
+    } catch (e) {
+      status = TeacherStatus.error;
+      errorMessage = 'Beklenmeyen ses hatası: $e';
+      notifyListeners();
+    } finally {
+      sm.dispose();
+    }
+  }
+
+  /// Ask the teacher a text question.
+  Future<void> ask(String question) async {
+    final trimmed = question.trim();
+    if (trimmed.isEmpty) return;
+
+    lastQuestion = trimmed;
+    status = TeacherStatus.loading;
+    errorMessage = '';
+    missingGeminiKey = false;
+    missingSpeechmaticsKey = false;
+    response = null;
+    notifyListeners();
+
+    final key = await _apiKeys.gemini();
 
     if (key == null || key.isEmpty) {
       status = TeacherStatus.error;
+      missingGeminiKey = true;
       errorMessage =
-          'Gemini API anahtarı bulunamadı. Ayarlar → API Erişimi bölümünden ekleyin.';
+          'Gemini API anahtarı bulunamadı. Aşağıdan hemen ekleyebilir veya Ayarlar bölümünden girebilirsiniz.';
       notifyListeners();
       return;
     }
@@ -62,7 +177,7 @@ class TeacherState extends ChangeNotifier {
     final service = TeacherService(apiKey: key);
     try {
       final result = await service.ask(
-        question: question,
+        question: trimmed,
         targetLanguage: targetLanguage,
         motherLanguage: motherLanguage,
         sessionId: sessionId,
@@ -84,11 +199,18 @@ class TeacherState extends ChangeNotifier {
   /// Persist all vocabulary cards from the last response into Hive.
   void saveAllVocabulary() {
     if (response == null) return;
+    final newCards =
+        response!.vocabulary.where((c) => !_vocabStore.contains(c.id)).toList();
     _vocabStore.upsertAll(response!.vocabulary);
+    _statsStore?.recordLearned(newCards.length);
   }
 
   /// Persist a single card.
-  void saveCard(VocabularyCard card) => _vocabStore.upsert(card);
+  void saveCard(VocabularyCard card) {
+    final isNew = !_vocabStore.contains(card.id);
+    _vocabStore.upsert(card);
+    if (isNew) _statsStore?.recordLearned(1);
+  }
 
   void setTargetLanguage(String code) {
     targetLanguage = code;
@@ -103,6 +225,8 @@ class TeacherState extends ChangeNotifier {
   void reset() {
     status = TeacherStatus.idle;
     errorMessage = '';
+    missingGeminiKey = false;
+    missingSpeechmaticsKey = false;
     response = null;
     notifyListeners();
   }

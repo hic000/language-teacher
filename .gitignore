@@ -26,3 +26,10 @@ $RECYCLE.BIN/
 *.log
 output/
 coverage/
+.temp_files/
+acp-sessions/
+
+.wrongstack/
+/.wrongstack/*
+!/.wrongstack/
+!/.wrongstack/project.json
