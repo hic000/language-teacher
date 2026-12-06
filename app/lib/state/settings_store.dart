@@ -63,6 +63,8 @@ class SettingsStore extends ChangeNotifier {
   bool topics = false;
   String topicsText = '';
   bool chapters = false;
+  // Text-to-speech speed for Teacher/Review playback (0.25–1.0).
+  double speechRate = 0.5;
 
   // ---- persistence ----
   void _load() {
@@ -120,6 +122,8 @@ class SettingsStore extends ChangeNotifier {
       topics = m['topics'] ?? topics;
       topicsText = m['topicsText'] ?? topicsText;
       chapters = m['chapters'] ?? chapters;
+      speechRate =
+          ((m['speechRate'] as num?)?.toDouble() ?? speechRate).clamp(0.25, 1.0);
 
       // v1 → v2 migration: audio filtering shipped (locked) with a destructive
       // default — enabled at threshold 50, which silently filters out ALL
@@ -177,6 +181,7 @@ class SettingsStore extends ChangeNotifier {
         'topics': topics,
         'topicsText': topicsText,
         'chapters': chapters,
+        'speechRate': speechRate,
       };
 
   /// Classic engine (standard/enhanced) vs the next-gen omni-v1.
@@ -224,6 +229,7 @@ class SettingsStore extends ChangeNotifier {
   void setTopics(bool v) => _commit(() => topics = v);
   void setTopicsText(String v) => _commit(() => topicsText = v);
   void setChapters(bool v) => _commit(() => chapters = v);
+  void setSpeechRate(double v) => _commit(() => speechRate = v);
 
   /// Immutable snapshot for one job. [speakers] = the enrolled profiles to
   /// identify (callers pass SpeakerStore.profiles; the list is copied so

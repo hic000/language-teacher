@@ -431,6 +431,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
         if (resp.examples.isNotEmpty)
           _ExamplesSection(
             examples: resp.examples,
+            language: state.targetLanguage,
             expanded: _examplesExpanded,
             onToggle: () =>
                 setState(() => _examplesExpanded = !_examplesExpanded),
@@ -690,11 +691,13 @@ class _SectionCard extends StatelessWidget {
 class _ExamplesSection extends StatelessWidget {
   const _ExamplesSection({
     required this.examples,
+    required this.language,
     required this.expanded,
     required this.onToggle,
   });
 
   final List<String> examples;
+  final String language;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -746,6 +749,7 @@ class _ExamplesSection extends StatelessWidget {
                           style: AppType.bodyMedium(color: AppColors.onSurface),
                         ),
                       ),
+                      SpeakButton(text: e.value, language: language),
                     ],
                   ),
                 ),

@@ -111,6 +111,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: AppType.body(size: 12, color: AppColors.tertiary)),
             ),
             const SizedBox(height: 24),
+            _voiceSection(s),
+            const SizedBox(height: 24),
             if (s.mode == 'batch') ..._batch(context, s) else _realtime(),
           ],
         ),
@@ -960,6 +962,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  // ---------- Voice output ----------
+  Widget _voiceSection(SettingsStore s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('VOICE OUTPUT'),
+        const SizedBox(height: 12),
+        _plainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Speech rate',
+                      style: AppType.body(size: 15, weight: FontWeight.w500)),
+                  const Spacer(),
+                  Text('${s.speechRate.toStringAsFixed(2)}×',
+                      style: AppType.body(
+                          size: 13, color: AppColors.onSurfaceVariant)),
+                ],
+              ),
+              Slider(
+                value: s.speechRate,
+                min: 0.25,
+                max: 1.0,
+                divisions: 15,
+                onChanged: s.setSpeechRate,
+              ),
+              Text(
+                'Applies to text-to-speech in the Teacher and Review screens.',
+                style: AppType.body(size: 12, color: AppColors.tertiary),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

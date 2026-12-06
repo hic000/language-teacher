@@ -8,6 +8,7 @@ import '../state/vocabulary_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_top_bar.dart';
+import '../widgets/speak_button.dart';
 import '../widgets/speech_bottom_nav.dart';
 
 /// SRS Review screen — shows due cards one at a time (Leitner flash-card style).
@@ -270,7 +271,9 @@ class _FlashCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              SpeakButton(text: card.word, language: card.targetLanguage),
+              const SizedBox(height: 4),
               _MasteryBadge(mastery: card.mastery),
             ],
           ),
@@ -308,6 +311,7 @@ class _FlashCard extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
+              SpeakButton(text: card.example, language: card.targetLanguage),
             ],
           ],
         ),
