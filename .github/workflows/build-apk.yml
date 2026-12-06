@@ -54,7 +54,28 @@ jobs:
           exit $rc
 
       - name: Run unit tests
-        run: flutter test
+        run: |
+          set +e
+          flutter test --file-reporter json:test.json
+          rc=$?
+          python3 - <<'PY'
+          import json
+          tests = {}
+          for line in open("test.json", encoding="utf-8", errors="replace"):
+              try:
+                  ev = json.loads(line)
+              except Exception:
+                  continue
+              if ev.get("type") == "testStart":
+                  t = ev["test"]
+                  tests[t["id"]] = t.get("name", "unknown")
+              elif ev.get("type") == "error":
+                  name = tests.get(ev.get("testID"), "unknown")
+                  err = ev.get("error", "").replace("\n", " | ")[:400]
+                  print(f"::error::FAIL [{name}]: {err}")
+          PY
+          rm -f test.json
+          exit $rc
 
       - name: Build release APK
         run: flutter build apk --release
