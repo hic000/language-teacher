@@ -317,7 +317,12 @@ class _HomeScreenState extends State<HomeScreen>
       height: 28,
       decoration: BoxDecoration(
           color: AppColors.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
-      child: Icon(item.isConversation ? Symbols.forum : Symbols.graphic_eq,
+      child: Icon(
+        item.isConversation
+            ? Symbols.forum
+            : item.isTeacher
+                ? Symbols.school
+                : Symbols.graphic_eq,
           size: 14, color: AppColors.primary),
     );
   }

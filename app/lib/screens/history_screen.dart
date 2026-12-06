@@ -179,7 +179,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _matchesSearch(HistoryItem i) {
     if (_query.isEmpty) return true;
     final q = _query.toLowerCase();
-    final typeLabel = i.type == HistoryType.conversation ? 'live transcription' : 'recording';
+    final typeLabel = switch (i.type) {
+      HistoryType.conversation => 'live transcription',
+      HistoryType.teacher => 'teacher',
+      HistoryType.batch => 'recording',
+    };
     return [i.title, typeLabel, ...i.languages].any((v) => v.toLowerCase().contains(q));
   }
 
@@ -466,7 +470,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _typeBadge(HistoryType t) {
-    final label = t == HistoryType.conversation ? 'Live transcription' : 'Recording';
+    final label = switch (t) {
+      HistoryType.conversation => 'Live transcription',
+      HistoryType.teacher => 'Teacher',
+      HistoryType.batch => 'Recording',
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -492,7 +500,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         children: [
           const SizedBox(height: 12),
           // Same view toggle as the transcription result screen.
-          if (!item.isConversation) ...[
+          if (item.type == HistoryType.batch) ...[
             SegmentedToggle<String>(
               value: _cardView,
               onChanged: (v) => setState(() => _cardView = v),
@@ -514,7 +522,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             PlaybackBar(player: _tp!),
             const SizedBox(height: 12),
           ],
-          if (item.isConversation) _conversation(item) else _batch(item),
+          if (item.isConversation || item.isTeacher) _conversation(item) else _batch(item),
           // Copy & Delete now live on the JOB ID row (always visible without scrolling).
           if (item.isConversation) ...[
             const SizedBox(height: 4),
@@ -679,7 +687,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   String _plainText(HistoryItem item) {
     final buf = StringBuffer();
-    if (item.isConversation) {
+    if (item.isConversation || item.isTeacher) {
       for (final t in item.conversation ?? const <ConversationTurn>[]) {
         buf.writeln('${t.role}: ${t.text}');
       }

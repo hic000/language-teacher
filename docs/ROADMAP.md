@@ -138,15 +138,16 @@ language-teacher/
 
 - [x] Hata yönetimi & çevrimdışı için anlaşılır mesaj
 - [x] Streak / daily goal
-- [x] History export/share (teacher oturumlarının geçmişe yazılması hariç)
+- [x] History export/share
+- [x] Teacher oturumlarının geçmişe yazılması (History → Teacher sekmesi gibi görünür)
 
 ---
 
 ## 10. PHASE 5 — CI & RELEASE (3-4 gün)
 
-- `flutter analyze` zero warnings
-- `flutter test` kapsamı
-- GitHub Actions ile otomatik APK release + SHA-256
+- [x] `flutter analyze` zero warnings
+- [x] `flutter test` (birim testleri CI'da çalışıyor)
+- [x] GitHub Actions ile otomatik APK + SHA-256 artifact
 
 ---
 

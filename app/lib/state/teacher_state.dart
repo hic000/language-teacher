@@ -6,9 +6,11 @@ import '../data/dto/job_status.dart';
 import '../data/speechmatics_client.dart';
 import '../data/teacher_service.dart';
 import '../data/transcript_parser.dart';
+import '../models/history_item.dart';
 import '../models/job_config.dart';
 import '../models/teacher_response.dart';
 import '../models/vocabulary_card.dart';
+import 'history_store.dart';
 import 'study_stats_store.dart';
 import 'vocabulary_store.dart';
 
@@ -45,13 +47,16 @@ class TeacherState extends ChangeNotifier {
     required ApiKeys apiKeys,
     required VocabularyStore vocabularyStore,
     StudyStatsStore? statsStore,
+    HistoryStore? historyStore,
   })  : _apiKeys = apiKeys,
         _vocabStore = vocabularyStore,
-        _statsStore = statsStore;
+        _statsStore = statsStore,
+        _historyStore = historyStore;
 
   final ApiKeys _apiKeys;
   final VocabularyStore _vocabStore;
   final StudyStatsStore? _statsStore;
+  final HistoryStore? _historyStore;
 
   // ---- public state ----
   TeacherStatus status = TeacherStatus.idle;
@@ -185,6 +190,7 @@ class TeacherState extends ChangeNotifier {
       );
       response = result;
       status = TeacherStatus.success;
+      _recordHistory(trimmed, result);
     } on TeacherException catch (e) {
       status = TeacherStatus.error;
       errorMessage = e.message;
@@ -194,6 +200,43 @@ class TeacherState extends ChangeNotifier {
     } finally {
       service.dispose();
       notifyListeners();
+    }
+  }
+
+  /// Writes the finished Q&A into History so it can be re-read or shared.
+  void _recordHistory(String question, TeacherResponse result) {
+    final history = _historyStore;
+    if (history == null) return;
+    final now = DateTime.now();
+    try {
+      history.add(HistoryItem(
+        id: 'teacher_${now.millisecondsSinceEpoch}',
+        type: HistoryType.teacher,
+        title: question.length > 60 ? '${question.substring(0, 60)}…' : question,
+        jobId: '',
+        languages: [motherLanguage, targetLanguage],
+        arrow: '→',
+        relativeLabel: 'Just now',
+        bucket: 'today',
+        model: 'gemini',
+        createdAt: now,
+        conversation: [
+          ConversationTurn(role: 'User', lang: motherLanguage, text: question),
+          ConversationTurn(
+            role: 'Teacher',
+            lang: targetLanguage,
+            text: result.targetLanguageResponse,
+          ),
+          if (result.explanation.isNotEmpty)
+            ConversationTurn(
+              role: 'Note',
+              lang: motherLanguage,
+              text: result.explanation,
+            ),
+        ],
+      ));
+    } catch (_) {
+      // A history write must never hide a successful lesson.
     }
   }
 

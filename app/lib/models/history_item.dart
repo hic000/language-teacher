@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'lang_catalog.dart';
 
-enum HistoryType { batch, conversation }
+enum HistoryType { batch, conversation, teacher }
 
 /// One transcribed word with its absolute audio timestamps (seconds).
 ///
@@ -239,6 +239,7 @@ class HistoryItem {
       srtText != null;
 
   bool get isConversation => type == HistoryType.conversation;
+  bool get isTeacher => type == HistoryType.teacher;
 
   /// Time bucket computed from [createdAt] at READ time — the persisted
   /// `bucket` string is only a fallback (it's written once at creation, so an

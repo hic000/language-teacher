@@ -83,8 +83,15 @@ jobs:
       - name: Rename APK artifact
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/language-teacher.apk
 
+      - name: Generate SHA-256 checksum
+        run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum language-teacher.apk | tee language-teacher.apk.sha256
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: language-teacher-apk
-          path: app/build/app/outputs/flutter-apk/language-teacher.apk
+          path: |
+            app/build/app/outputs/flutter-apk/language-teacher.apk
+            app/build/app/outputs/flutter-apk/language-teacher.apk.sha256

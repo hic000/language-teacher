@@ -46,6 +46,7 @@ Future<void> main() async {
     apiKeys: apiKeys,
     vocabularyStore: vocabStore,
     statsStore: statsStore,
+    historyStore: history,
   );
 
   runApp(LanguageTeacherApp(
