@@ -136,9 +136,9 @@ language-teacher/
 
 ## 9. PHASE 4 — REVIEW + OPTİMİZASYON + KULLANIM (3-5 gün)
 
-- Hata yönetimi & offline fallback
-- Streak / daily goal
-- History entegrasyonu & export/share
+- [x] Hata yönetimi & çevrimdışı için anlaşılır mesaj
+- [x] Streak / daily goal
+- [x] History export/share (teacher oturumlarının geçmişe yazılması hariç)
 
 ---
 

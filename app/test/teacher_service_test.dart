@@ -106,6 +106,28 @@ void main() {
       service.dispose();
     });
 
+    test('maps network failures to a friendly TeacherException', () async {
+      final mockClient = MockClient((_) async {
+        throw http.ClientException('Failed host lookup');
+      });
+
+      final service = TeacherService(apiKey: 'test-key', httpClient: mockClient);
+      await expectLater(
+        service.ask(
+          question: 'Test',
+          targetLanguage: 'en',
+          motherLanguage: 'tr',
+          sessionId: 's4',
+        ),
+        throwsA(isA<TeacherException>().having(
+          (e) => e.message,
+          'message',
+          contains('İnternet'),
+        )),
+      );
+      service.dispose();
+    });
+
     test('throws TeacherException on API error', () async {
       final mockClient = MockClient((_) async {
         return http.Response(

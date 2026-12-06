@@ -19,6 +19,9 @@ class StudyStatsStore extends ChangeNotifier {
   int learnedToday = 0;
   int totalReviews = 0;
 
+  /// Reviews + newly learned words done today (drives the daily goal).
+  int get activitiesToday => reviewedToday + learnedToday;
+
   void _load() {
     final raw = _box.get(_key);
     if (raw is! String) return;

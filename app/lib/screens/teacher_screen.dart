@@ -201,6 +201,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   Widget _buildIdle(BuildContext context) {
     final stats = context.watch<StudyStatsStore>();
     final vocab = context.watch<VocabularyStore>();
+    final settings = context.watch<SettingsStore>();
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
@@ -221,33 +222,38 @@ class _TeacherScreenState extends State<TeacherScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 22),
-            if (vocab.totalCount > 0 || stats.currentStreak > 0)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  _MiniStatChip(
-                    icon: Symbols.local_fire_department,
-                    label: '${stats.currentStreak} gün seri',
-                    color: AppColors.amber,
-                  ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                _MiniStatChip(
+                  icon: Symbols.local_fire_department,
+                  label: '${stats.currentStreak} gün seri',
+                  color: AppColors.amber,
+                ),
+                _MiniStatChip(
+                  icon: Symbols.flag,
+                  label: 'Bugün ${stats.activitiesToday}/${settings.dailyGoal}',
+                  color: AppColors.primary,
+                ),
+                if (vocab.totalCount > 0)
                   _MiniStatChip(
                     icon: Symbols.menu_book,
                     label: '${vocab.totalCount} kelime',
                     color: AppColors.primary,
                     onTap: () => Navigator.of(context).pushNamed(Routes.vocab),
                   ),
-                  if (vocab.dueCount > 0)
-                    _MiniStatChip(
-                      icon: Symbols.quiz,
-                      label: '${vocab.dueCount} tekrar bekliyor',
-                      color: AppColors.cyan,
-                      onTap: () =>
-                          Navigator.of(context).pushNamed(Routes.review),
-                    ),
-                ],
-              ),
+                if (vocab.dueCount > 0)
+                  _MiniStatChip(
+                    icon: Symbols.quiz,
+                    label: '${vocab.dueCount} tekrar bekliyor',
+                    color: AppColors.cyan,
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(Routes.review),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

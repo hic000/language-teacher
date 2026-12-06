@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../data/share_text.dart';
 import '../models/history_item.dart';
 import '../models/sample_data.dart';
 import '../state/history_store.dart';
@@ -405,6 +406,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 const Spacer(),
                                 _iconAction(Symbols.content_copy, AppColors.primary,
                                     'Copy transcript', () => _copyTranscript(item)),
+                                _iconAction(Symbols.share, AppColors.primary,
+                                    'Share transcript', () => _shareTranscript(item)),
                                 _iconAction(Symbols.delete, AppColors.error, 'Delete',
                                     () => _confirmDelete(item)),
                               ],
@@ -715,6 +718,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _copyTranscript(HistoryItem item) {
     Clipboard.setData(ClipboardData(text: _plainText(item)));
     _toast('Copied to clipboard');
+  }
+
+  Future<void> _shareTranscript(HistoryItem item) async {
+    if (!canShareFiles) {
+      _toast('Sharing is not available on this platform');
+      return;
+    }
+    final text = _plainText(item);
+    if (text.isEmpty) {
+      _toast('Nothing to share');
+      return;
+    }
+    await shareTextAsFile(
+      content: text,
+      baseName: item.title,
+      extension: 'txt',
+    );
   }
 
   Widget _renameButton(VoidCallback onTap) {

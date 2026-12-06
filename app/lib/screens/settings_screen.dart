@@ -113,6 +113,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 24),
             _voiceSection(s),
             const SizedBox(height: 24),
+            _goalSection(s),
+            const SizedBox(height: 24),
             if (s.mode == 'batch') ..._batch(context, s) else _realtime(),
           ],
         ),
@@ -995,6 +997,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Text(
                 'Applies to text-to-speech in the Teacher and Review screens.',
+                style: AppType.body(size: 12, color: AppColors.tertiary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------- Daily goal ----------
+  Widget _goalSection(SettingsStore s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('DAILY GOAL'),
+        const SizedBox(height: 12),
+        _plainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Activities per day',
+                      style: AppType.body(size: 15, weight: FontWeight.w500)),
+                  const Spacer(),
+                  Text('${s.dailyGoal}',
+                      style: AppType.body(
+                          size: 13, color: AppColors.onSurfaceVariant)),
+                ],
+              ),
+              Slider(
+                value: s.dailyGoal.toDouble(),
+                min: 5,
+                max: 50,
+                divisions: 9,
+                onChanged: (v) => s.setDailyGoal(v.round()),
+              ),
+              Text(
+                'Reviews and new words counted together.',
                 style: AppType.body(size: 12, color: AppColors.tertiary),
               ),
             ],

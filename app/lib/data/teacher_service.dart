@@ -51,40 +51,47 @@ class TeacherService {
     );
 
     final uri = Uri.parse('$_endpoint/$model:generateContent');
-    final resp = await _http.post(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: jsonEncode({
-        'contents': [
-          {
-            'role': 'user',
+    http.Response resp;
+    try {
+      resp = await _http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: jsonEncode({
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': prompt},
+                if (imageBytes != null)
+                  {
+                    'inline_data': {
+                      'mime_type': imageMimeType,
+                      'data': base64Encode(imageBytes),
+                    }
+                  },
+              ],
+            }
+          ],
+          'generationConfig': {
+            'responseMimeType': 'application/json',
+            'responseSchema': _schema,
+            'temperature': 0.3,
+          },
+          'systemInstruction': {
             'parts': [
-              {'text': prompt},
-              if (imageBytes != null)
-                {
-                  'inline_data': {
-                    'mime_type': imageMimeType,
-                    'data': base64Encode(imageBytes),
-                  }
-                },
-            ],
-          }
-        ],
-        'generationConfig': {
-          'responseMimeType': 'application/json',
-          'responseSchema': _schema,
-          'temperature': 0.3,
-        },
-        'systemInstruction': {
-          'parts': [
-            {'text': _systemPrompt(targetLanguage, motherLanguage)}
-          ]
-        },
-      }),
-    );
+              {'text': _systemPrompt(targetLanguage, motherLanguage)}
+            ]
+          },
+        }),
+      );
+    } on http.ClientException {
+      throw const TeacherException(
+        'İnternet bağlantısı yok veya sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.',
+      );
+    }
 
     if (resp.statusCode != 200) {
       throw TeacherException(_friendlyError(resp));
