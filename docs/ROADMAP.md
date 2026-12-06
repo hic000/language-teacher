@@ -90,7 +90,7 @@ language-teacher/
 - [x] **0.6** `.env.example` eklendi (`SPEECHMATICS_API_KEY`, `SM_API_KEY`, `GEMINI_API_KEY`)
 - [x] **0.7** `README.md` (TR/EN) ve `docs/ROADMAP.md` yazıldı
 - [x] **0.8** Yeni GitHub reposuna (`hic000/language-teacher`) push edilmesi
-- [ ] **0.9** GitHub Actions `Build Flutter APK` workflow'unun CI'da başarıyla geçmesi
+- [x] **0.9** GitHub Actions `Build Flutter APK` workflow'unun CI'da başarıyla geçmesi
 
 ---
 
@@ -103,7 +103,7 @@ language-teacher/
 - [x] `lib/screens/teacher_screen.dart` (dil seçimi, mikrofonla sesli soru, inline Gemini key girişi)
 - [x] `lib/data/teacher_service.dart` (Gemini structured JSON)
 - [x] `lib/widgets/vocabulary_card_widget.dart`
-- [ ] TTS playback (sistem TTS / Speechmatics TTS)
+- [x] TTS playback (sistem TTS / Speechmatics TTS)
 
 ---
 

@@ -17,6 +17,7 @@ import '../state/vocabulary_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_top_bar.dart';
+import '../widgets/speak_button.dart';
 import '../widgets/speech_bottom_nav.dart';
 import '../widgets/vocabulary_card_widget.dart';
 
@@ -364,6 +365,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
         _SectionCard(
           icon: Symbols.translate,
           title: 'Açıklama',
+          trailing: SpeakButton(
+            text: resp.explanation,
+            language: state.motherLanguage,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -386,6 +391,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
         _SectionCard(
           icon: Symbols.record_voice_over,
           title: 'Cevap (${state.targetLanguage.toUpperCase()})',
+          trailing: SpeakButton(
+            text: resp.targetLanguageResponse,
+            language: state.targetLanguage,
+          ),
           child: Text(
             resp.targetLanguageResponse,
             style: AppType.bodyMedium(color: AppColors.onSurface)
@@ -640,11 +649,13 @@ class _SectionCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.child,
+    this.trailing,
   });
 
   final IconData icon;
   final String title;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -664,6 +675,8 @@ class _SectionCard extends StatelessWidget {
               Icon(icon, size: 18, color: AppColors.primary),
               const SizedBox(width: 6),
               Text(title, style: AppType.labelLarge(color: AppColors.primary)),
+              const Spacer(),
+              if (trailing != null) trailing!,
             ],
           ),
           const SizedBox(height: 10),

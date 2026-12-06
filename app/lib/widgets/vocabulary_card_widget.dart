@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/vocabulary_card.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'speak_button.dart';
 
 /// Displays a single [VocabularyCard] in a styled card tile.
 /// Optional [onSave] callback shown as a bookmark button.
@@ -42,7 +43,11 @@ class VocabularyCardWidget extends StatelessWidget {
                         style: AppType.labelLarge(color: AppColors.onSurface)
                             .copyWith(fontWeight: FontWeight.w700, fontSize: 17),
                       ),
-                      const SizedBox(width: 8),
+                      SpeakButton(
+                        text: card.word,
+                        language: card.targetLanguage,
+                      ),
+                      const SizedBox(width: 4),
                       Text(
                         card.phonetic,
                         style: AppType.labelLarge(color: AppColors.tertiary)
