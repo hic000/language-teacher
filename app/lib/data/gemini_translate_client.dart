@@ -2,16 +2,17 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/gemini_models.dart';
 import 'translate_client.dart';
 
 /// Google Gemini (Generative Language API) based translation client.
-/// Free tier eligible (gemini-3.5-flash / gemini-2.5-flash), no billing
-/// account required. Same batching / JSON contract as the other providers.
+/// Uses the model selected in Settings (free tier friendly by default). Same
+/// batching / JSON contract as the other providers.
 class GeminiTranslateClient implements TranslateClient {
   GeminiTranslateClient({
     required this.apiKey,
     http.Client? client,
-    this.model = 'gemini-3.5-flash',
+    this.model = defaultGeminiModel,
   }) : _http = client ?? http.Client();
 
   final String apiKey;

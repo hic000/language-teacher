@@ -6,11 +6,13 @@ import '../data/dto/job_status.dart';
 import '../data/speechmatics_client.dart';
 import '../data/teacher_service.dart';
 import '../data/transcript_parser.dart';
+import '../models/gemini_models.dart';
 import '../models/history_item.dart';
 import '../models/job_config.dart';
 import '../models/teacher_response.dart';
 import '../models/vocabulary_card.dart';
 import 'history_store.dart';
+import 'settings_store.dart';
 import 'study_stats_store.dart';
 import 'vocabulary_store.dart';
 
@@ -48,15 +50,18 @@ class TeacherState extends ChangeNotifier {
     required VocabularyStore vocabularyStore,
     StudyStatsStore? statsStore,
     HistoryStore? historyStore,
+    SettingsStore? settingsStore,
   })  : _apiKeys = apiKeys,
         _vocabStore = vocabularyStore,
         _statsStore = statsStore,
-        _historyStore = historyStore;
+        _historyStore = historyStore,
+        _settingsStore = settingsStore;
 
   final ApiKeys _apiKeys;
   final VocabularyStore _vocabStore;
   final StudyStatsStore? _statsStore;
   final HistoryStore? _historyStore;
+  final SettingsStore? _settingsStore;
 
   // ---- public state ----
   TeacherStatus status = TeacherStatus.idle;
@@ -179,7 +184,10 @@ class TeacherState extends ChangeNotifier {
     final sessionId =
         'session_${DateTime.now().millisecondsSinceEpoch}_${_sessionCounter++}';
 
-    final service = TeacherService(apiKey: key);
+    final service = TeacherService(
+      apiKey: key,
+      model: _settingsStore?.geminiModel ?? defaultGeminiModel,
+    );
     try {
       final result = await service.ask(
         question: trimmed,

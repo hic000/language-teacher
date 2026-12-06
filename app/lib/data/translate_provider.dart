@@ -1,5 +1,6 @@
 import 'claude_translate_client.dart';
 import 'deepseek_translate_client.dart';
+import '../models/gemini_models.dart';
 import 'gemini_translate_client.dart';
 import 'google_translate_client.dart';
 import 'openai_translate_client.dart';
@@ -45,12 +46,18 @@ enum TranslateProvider {
 }
 
 /// Builds the right [TranslateClient] for the selected provider + key.
-TranslateClient buildTranslateClient(TranslateProvider provider, String apiKey) {
+/// [geminiModel] only applies to the Gemini provider.
+TranslateClient buildTranslateClient(
+  TranslateProvider provider,
+  String apiKey, {
+  String geminiModel = defaultGeminiModel,
+}) {
   return switch (provider) {
     TranslateProvider.google => GoogleTranslateClient(apiKey: apiKey),
     TranslateProvider.claude => ClaudeTranslateClient(apiKey: apiKey),
     TranslateProvider.openai => OpenAITranslateClient(apiKey: apiKey),
     TranslateProvider.deepseek => DeepSeekTranslateClient(apiKey: apiKey),
-    TranslateProvider.gemini => GeminiTranslateClient(apiKey: apiKey),
+    TranslateProvider.gemini =>
+      GeminiTranslateClient(apiKey: apiKey, model: geminiModel),
   };
 }

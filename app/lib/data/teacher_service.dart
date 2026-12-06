@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../models/gemini_models.dart';
 import '../models/teacher_response.dart';
 
 /// Calls the Gemini API and returns a [TeacherResponse] with:
@@ -18,7 +19,7 @@ class TeacherService {
   TeacherService({
     required this.apiKey,
     http.Client? httpClient,
-    this.model = 'gemini-2.5-flash',
+    this.model = defaultGeminiModel,
   }) : _http = httpClient ?? http.Client();
 
   final String apiKey;

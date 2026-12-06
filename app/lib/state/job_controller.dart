@@ -121,7 +121,11 @@ class JobController extends ChangeNotifier {
           translationSkipped = true;
         } else {
           _set(JobPhase.translating);
-          final translator = buildTranslateClient(provider, pKey);
+          final translator = buildTranslateClient(
+            provider,
+            pKey,
+            geminiModel: config.geminiModel,
+          );
           try {
             final translated = await translator.translate(
               q: parsed.segmentTexts,

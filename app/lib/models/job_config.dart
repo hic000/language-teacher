@@ -1,3 +1,4 @@
+import 'gemini_models.dart';
 import 'speaker_profile.dart';
 
 /// Immutable snapshot of the transcription settings used for one job.
@@ -22,6 +23,7 @@ class JobConfig {
     this.customDictText = '',
     this.translationEnabled = true,
     this.translateProvider = 'google',
+    this.geminiModel = defaultGeminiModel,
     this.targetLanguageCode = 'en',
     this.targetLanguageName = 'English',
     this.audioFiltering = false,
@@ -61,7 +63,8 @@ class JobConfig {
   final bool customDictEnabled;
   final String customDictText;
   final bool translationEnabled;
-  final String translateProvider; // 'google' | 'claude' | 'openai' | 'deepseek'
+  final String translateProvider; // 'google' | 'claude' | 'openai' | 'deepseek' | 'gemini'
+  final String geminiModel; // model id when the Gemini provider is selected
   final String targetLanguageCode; // e.g. 'en'
   final String targetLanguageName; // display, e.g. 'English'
   final bool audioFiltering;

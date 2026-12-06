@@ -73,7 +73,7 @@ language-teacher/
 | STT (sesli soru) | **Speechmatics Batch** (ücretsiz kredi, mevcut client) | On-device ML Kit ASR (Android-native, Faz 6) |
 | Çeviri / Teach / Vocabulary | **Gemini** (flash/flash-lite, structured output) | LiteRT-LM + Gemma (AI Edge deseni) |
 | TTS (cevap okumak) | Speechmatics TTS veya sistem TTS fallback | ML Kit / on-device TTS (Android-native) |
-| Görsel "ne bu?" | Gemini Vision (`gemini-2.5-flash`) | On-device multimodal (Faz 6) |
+| Görsel "ne bu?" | Gemini Vision (model Settings'ten seçilir) | On-device multimodal (Faz 6) |
 | Vocabulary DB | Hive + SRS | aynı |
 | UI | Flutter (Android-first) | aynı |
 
@@ -129,7 +129,7 @@ language-teacher/
 
 ## 8. PHASE 3 — XR-STYLE CAMERA MODE (5-8 gün)
 
-- [x] `camera` paketi + Gemini Vision (`gemini-2.5-flash`)
+- [x] `camera` paketi + Gemini Vision (model Settings'ten seçilir)
 - [x] Akış: Kamera aç → Nesne/menü çek → "What is that?" (sesli/yazılı) → Gemini Vision structured output → TTS + vocabulary kartı
 
 ---

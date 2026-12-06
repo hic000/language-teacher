@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
+import '../models/gemini_models.dart';
 import '../models/job_config.dart';
 import '../models/speaker_profile.dart';
 
@@ -67,6 +68,8 @@ class SettingsStore extends ChangeNotifier {
   double speechRate = 0.5;
   // Daily activity target (reviews + new words).
   int dailyGoal = 10;
+  // Gemini model used by the Teacher and the Gemini translation provider.
+  String geminiModel = defaultGeminiModel;
 
   // ---- persistence ----
   void _load() {
@@ -127,6 +130,11 @@ class SettingsStore extends ChangeNotifier {
       speechRate =
           ((m['speechRate'] as num?)?.toDouble() ?? speechRate).clamp(0.25, 1.0);
       dailyGoal = ((m['dailyGoal'] as num?)?.toInt() ?? dailyGoal).clamp(5, 50).toInt();
+      geminiModel = m['geminiModel'] ?? geminiModel;
+      // A retired model must never strand the user on a dead id.
+      if (!geminiModelOptions.any((o) => o.id == geminiModel)) {
+        geminiModel = defaultGeminiModel;
+      }
 
       // v1 → v2 migration: audio filtering shipped (locked) with a destructive
       // default — enabled at threshold 50, which silently filters out ALL
@@ -186,6 +194,7 @@ class SettingsStore extends ChangeNotifier {
         'chapters': chapters,
         'speechRate': speechRate,
         'dailyGoal': dailyGoal,
+        'geminiModel': geminiModel,
       };
 
   /// Classic engine (standard/enhanced) vs the next-gen omni-v1.
@@ -235,6 +244,7 @@ class SettingsStore extends ChangeNotifier {
   void setChapters(bool v) => _commit(() => chapters = v);
   void setSpeechRate(double v) => _commit(() => speechRate = v);
   void setDailyGoal(int v) => _commit(() => dailyGoal = v);
+  void setGeminiModel(String v) => _commit(() => geminiModel = v);
 
   /// Immutable snapshot for one job. [speakers] = the enrolled profiles to
   /// identify (callers pass SpeakerStore.profiles; the list is copied so
@@ -255,6 +265,7 @@ class SettingsStore extends ChangeNotifier {
         customDictText: customDictText,
         translationEnabled: translation,
         translateProvider: translateProvider,
+        geminiModel: geminiModel,
         targetLanguageCode: targetLanguageCode,
         targetLanguageName: targetLanguageName,
         audioFiltering: audioFiltering,

@@ -9,6 +9,7 @@ import '../data/api_keys.dart';
 import '../data/translate_provider.dart';
 import '../data/config_mapper.dart';
 import '../models/classic_lang_catalog.dart';
+import '../models/gemini_models.dart';
 import '../models/lang_catalog.dart';
 import '../models/speaker_profile.dart';
 import '../routes.dart';
@@ -125,6 +126,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ---------- Batch settings ----------
   List<Widget> _batch(BuildContext context, SettingsStore s) => [
         _apiKeysSection(s),
+        const SizedBox(height: 24),
+        _geminiModelSection(context, s),
         const SizedBox(height: 24),
         _speakersSection(context, s),
         const SizedBox(height: 24),
@@ -1043,6 +1046,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ],
     );
+  }
+
+  // ---------- Gemini model ----------
+  Widget _geminiModelSection(BuildContext context, SettingsStore s) {
+    final current = geminiModelOptions.firstWhere(
+      (m) => m.id == s.geminiModel,
+      orElse: () => geminiModelOptions.first,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('GEMINI MODEL'),
+        const SizedBox(height: 12),
+        _plainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _rowPicker(
+                title: 'Model',
+                value: current.label,
+                onTap: () => _pickGeminiModel(context, s),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${current.note} · Teacher ve Gemini çevirisi için kullanılır.',
+                style: AppType.body(size: 12, color: AppColors.tertiary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickGeminiModel(BuildContext context, SettingsStore s) async {
+    final picked = await showModalBottomSheet<GeminiModelOption>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Choose a Gemini model', style: AppType.headline(size: 18)),
+            ),
+            for (final m in geminiModelOptions)
+              ListTile(
+                title: Text(m.label, style: AppType.body(size: 16)),
+                subtitle: Text(m.note,
+                    style: AppType.body(size: 12, color: AppColors.onSurfaceVariant)),
+                trailing: m.id == s.geminiModel
+                    ? Icon(Symbols.check, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.pop(ctx, m),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) s.setGeminiModel(picked.id);
   }
 
   // ---------- API keys ----------
