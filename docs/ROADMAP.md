@@ -129,8 +129,8 @@ language-teacher/
 
 ## 8. PHASE 3 — XR-STYLE CAMERA MODE (5-8 gün)
 
-- `camera` paketi + Gemini Vision (`gemini-2.5-flash`)
-- Akış: Kamera aç → Nesne/menü çek → "What is that?" (sesli/yazılı) → Gemini Vision structured output → TTS + vocabulary kartı
+- [x] `camera` paketi + Gemini Vision (`gemini-2.5-flash`)
+- [x] Akış: Kamera aç → Nesne/menü çek → "What is that?" (sesli/yazılı) → Gemini Vision structured output → TTS + vocabulary kartı
 
 ---
 

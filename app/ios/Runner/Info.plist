@@ -6,6 +6,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>EveryVoice needs the microphone to record audio for transcription.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Language Teacher uses the camera to photograph objects and teach their names.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

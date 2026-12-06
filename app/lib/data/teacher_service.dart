@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -33,16 +34,20 @@ class TeacherService {
   /// [targetLanguage] — ISO 639-1 code for the language being learned (e.g. 'en').
   /// [motherLanguage] — ISO 639-1 code for the user's native language (e.g. 'tr').
   /// [sessionId]      — unique ID for the current session (used as card ID prefix).
+  /// [imageBytes]     — optional photo (JPEG by default) for vision questions.
   Future<TeacherResponse> ask({
     required String question,
     required String targetLanguage,
     required String motherLanguage,
     required String sessionId,
+    Uint8List? imageBytes,
+    String imageMimeType = 'image/jpeg',
   }) async {
     final prompt = _buildPrompt(
       question: question,
       targetLanguage: targetLanguage,
       motherLanguage: motherLanguage,
+      hasImage: imageBytes != null,
     );
 
     final uri = Uri.parse('$_endpoint/$model:generateContent');
@@ -57,7 +62,14 @@ class TeacherService {
           {
             'role': 'user',
             'parts': [
-              {'text': prompt}
+              {'text': prompt},
+              if (imageBytes != null)
+                {
+                  'inline_data': {
+                    'mime_type': imageMimeType,
+                    'data': base64Encode(imageBytes),
+                  }
+                },
             ],
           }
         ],
@@ -111,8 +123,10 @@ class TeacherService {
     required String question,
     required String targetLanguage,
     required String motherLanguage,
+    bool hasImage = false,
   }) =>
       'The user is learning $targetLanguage (native: $motherLanguage).\n'
+      '${hasImage ? 'The user attached a photo. Identify the objects, text or scene in it and teach the relevant $targetLanguage words.\n' : ''}'
       'User question: """$question"""\n\n'
       'Respond with the JSON schema: return translation_of_question, '
       'explanation (in $motherLanguage), target_language_response (in $targetLanguage), '

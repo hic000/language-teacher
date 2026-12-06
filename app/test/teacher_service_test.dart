@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -57,6 +58,51 @@ void main() {
       expect(resp.vocabulary.length, 1);
       expect(resp.vocabulary.first.word, 'order');
       expect(resp.examples, ['May I take your order?']);
+      service.dispose();
+    });
+
+    test('sends the image as inline_data when provided', () async {
+      late Map<String, dynamic> requestBody;
+      final mockClient = MockClient((req) async {
+        requestBody = jsonDecode(req.body) as Map<String, dynamic>;
+        final payload = {
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {
+                    'text': jsonEncode({
+                      'target_language': 'en',
+                      'translation_of_question': 'What is this?',
+                      'explanation': 'Bu bir elma.',
+                      'target_language_response': 'This is an apple.',
+                      'vocabulary': <Map<String, dynamic>>[],
+                      'examples': <String>[],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        };
+        return http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
+      });
+
+      final service = TeacherService(apiKey: 'test-key', httpClient: mockClient);
+      await service.ask(
+        question: 'Bu ne?',
+        targetLanguage: 'en',
+        motherLanguage: 'tr',
+        sessionId: 's3',
+        imageBytes: Uint8List.fromList([1, 2, 3]),
+      );
+
+      final contents = requestBody['contents'] as List;
+      final parts = (contents.first as Map<String, dynamic>)['parts'] as List;
+      expect(parts, hasLength(2));
+      final image = (parts[1] as Map<String, dynamic>)['inline_data'] as Map;
+      expect(image['mime_type'], 'image/jpeg');
+      expect(image['data'], base64Encode([1, 2, 3]));
       service.dispose();
     });
 

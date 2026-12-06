@@ -20,6 +20,7 @@ import '../widgets/brand_top_bar.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/speech_bottom_nav.dart';
 import '../widgets/vocabulary_card_widget.dart';
+import 'camera_capture_screen.dart';
 
 /// The main Teacher screen.
 ///
@@ -130,6 +131,20 @@ class _TeacherScreenState extends State<TeacherScreen> {
       audioBytes: bytes,
       filename: 'teacher_question.m4a',
       region: region,
+    );
+  }
+
+  Future<void> _openCamera(TeacherState state) async {
+    final bytes = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (_) => const CameraCaptureScreen()),
+    );
+    if (bytes == null || bytes.isEmpty || !mounted) return;
+    final question = _controller.text.trim();
+    _controller.clear();
+    _focusNode.unfocus();
+    await state.ask(
+      question.isEmpty ? 'Fotoğraftaki nesne nedir?' : question,
+      imageBytes: bytes,
     );
   }
 
@@ -475,6 +490,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
             onTap: () => _toggleMic(state),
           ),
           const SizedBox(width: 8),
+          _CameraButton(
+            disabled: busy || _recording,
+            onTap: () => _openCamera(state),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: _controller,
@@ -787,6 +807,33 @@ class _MicButton extends StatelessWidget {
         child: Icon(
           recording ? Symbols.stop : Symbols.mic,
           color: recording ? Colors.white : AppColors.primary,
+          size: 22,
+        ),
+      ),
+    );
+  }
+}
+
+class _CameraButton extends StatelessWidget {
+  const _CameraButton({required this.disabled, required this.onTap});
+
+  final bool disabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: disabled ? null : onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceVariant,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Symbols.photo_camera,
+          color: disabled ? AppColors.outlineVariant : AppColors.primary,
           size: 22,
         ),
       ),

@@ -147,8 +147,8 @@ class TeacherState extends ChangeNotifier {
     }
   }
 
-  /// Ask the teacher a text question.
-  Future<void> ask(String question) async {
+  /// Ask the teacher a text question, optionally with a photo.
+  Future<void> ask(String question, {Uint8List? imageBytes}) async {
     final trimmed = question.trim();
     if (trimmed.isEmpty) return;
 
@@ -181,6 +181,7 @@ class TeacherState extends ChangeNotifier {
         targetLanguage: targetLanguage,
         motherLanguage: motherLanguage,
         sessionId: sessionId,
+        imageBytes: imageBytes,
       );
       response = result;
       status = TeacherStatus.success;
