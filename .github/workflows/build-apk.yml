@@ -34,7 +34,22 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart code
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          rc=$?
+          cat analyze.log
+          python3 - <<'PY'
+          import re
+          for line in open("analyze.log", encoding="utf-8", errors="replace"):
+              m = re.match(r"^\s*(error|warning|info)\s+[•-]\s+(.*?)\s+[•-]\s+([^:\s]+):(\d+):(\d+)\s+[•-]\s+(.*)$", line)
+              if m:
+                  lvl, msg, f, ln, col, code = m.groups()
+                  kind = "error" if lvl == "error" else "warning"
+                  print(f"::{kind} file=app/{f},line={ln},col={col}::{lvl} [{code}] {msg}")
+          PY
+          rm -f analyze.log
+          exit $rc
 
       - name: Run unit tests
         run: flutter test
