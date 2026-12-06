@@ -78,7 +78,8 @@ class TeacherService {
       throw TeacherException(_friendlyError(resp));
     }
 
-    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final rawBody = utf8.decode(resp.bodyBytes);
+    final data = jsonDecode(rawBody) as Map<String, dynamic>;
     final candidates = data['candidates'] as List?;
     if (candidates == null || candidates.isEmpty) {
       throw const TeacherException('Gemini returned no candidates.');
@@ -155,15 +156,14 @@ class TeacherService {
   };
 
   String _friendlyError(http.Response resp) {
+    final raw = utf8.decode(resp.bodyBytes);
     try {
-      final m = jsonDecode(resp.body);
+      final m = jsonDecode(raw);
       if (m is Map && m['error'] is Map && m['error']['message'] != null) {
         return 'Teacher error (${resp.statusCode}): ${m['error']['message']}';
       }
     } catch (_) {}
-    final body = resp.body.length > 300
-        ? '${resp.body.substring(0, 300)}…'
-        : resp.body;
+    final body = raw.length > 300 ? '${raw.substring(0, 300)}…' : raw;
     return 'Teacher error (${resp.statusCode}): $body';
   }
 

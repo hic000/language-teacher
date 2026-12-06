@@ -38,7 +38,11 @@ void main() {
             },
           ],
         };
-        return http.Response(jsonEncode(payload), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(payload)),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       });
 
       final service = TeacherService(apiKey: 'test-key', httpClient: mockClient);
