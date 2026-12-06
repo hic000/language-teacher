@@ -45,6 +45,8 @@ jobs:
               m = re.match(r"^\s*(error|warning|info)\s+[•-]\s+(.*?)\s+[•-]\s+([^:\s]+):(\d+):(\d+)\s+[•-]\s+(.*)$", line)
               if m:
                   lvl, msg, f, ln, col, code = m.groups()
+                  if lvl == "info":
+                      continue
                   kind = "error" if lvl == "error" else "warning"
                   print(f"::{kind} file=app/{f},line={ln},col={col}::{lvl} [{code}] {msg}")
           PY

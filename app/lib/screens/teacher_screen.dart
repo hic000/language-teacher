@@ -428,7 +428,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
           ),
         const SizedBox(height: 8),
         Consumer<VocabularyStore>(
-          builder: (_, store, _) {
+          builder: (context, store, child) {
             final due = store.dueCount;
             if (due == 0) return const SizedBox.shrink();
             return Padding(
