@@ -14,6 +14,8 @@ class JobIdPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Teacher/live items have no Speechmatics job id.
+    if (id.isEmpty) return const SizedBox.shrink();
     return GestureDetector(
       onTap: () {
         Clipboard.setData(ClipboardData(text: id));

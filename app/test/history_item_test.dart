@@ -180,5 +180,24 @@ void main() {
       expect(item.favorite, isFalse);
       expect(item.hasInsights, isFalse);
     });
+
+    test('metaParts pluralizes turns and speakers', () {
+      HistoryItem item({int? turns, int? speakers}) => HistoryItem(
+            id: 'c',
+            type: HistoryType.conversation,
+            title: 'Live',
+            jobId: '',
+            languages: const [],
+            relativeLabel: 'Just now',
+            bucket: 'today',
+            turns: turns,
+            speakers: speakers,
+          );
+
+      expect(item(turns: 1).metaParts, contains('1 turn'));
+      expect(item(turns: 3).metaParts, contains('3 turns'));
+      expect(item(speakers: 1).metaParts, contains('1 spk'));
+      expect(item(speakers: 2).metaParts, contains('2 spks'));
+    });
   });
 }

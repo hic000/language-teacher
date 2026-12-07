@@ -175,20 +175,25 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
         ],
         if (_showInsights(item)) InsightsView(item: item, player: _tp),
         if (_showOriginal || (_view == 'insights' && !item.hasInsights)) ...[
-          _sectionHeader('ORIGINAL TRANSCRIPT',
+          _sectionHeader(
+              item.conversation != null ? 'CONVERSATION' : 'ORIGINAL TRANSCRIPT',
               onCopy: () => _copy(_plainOriginal(item)),
               onDelete: () => _confirmDelete(item)),
           const SizedBox(height: 12),
-          for (var s = 0; s < segments.length; s++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _SpeakerGroup(
-                color: speakerColor[segments[s].speaker] ?? AppColors.primary,
-                segment: segments[s],
-                segIndex: s,
-                activeWord: _tp?.activeWord,
+          // Teacher/live items carry conversation turns instead of segments.
+          if (item.conversation != null && segments.isEmpty)
+            _conversationBubble(item)
+          else
+            for (var s = 0; s < segments.length; s++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _SpeakerGroup(
+                  color: speakerColor[segments[s].speaker] ?? AppColors.primary,
+                  segment: segments[s],
+                  segIndex: s,
+                  activeWord: _tp?.activeWord,
+                ),
               ),
-            ),
           const SizedBox(height: 8),
         ],
         if (_showTranslation) ...[
@@ -230,15 +235,20 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 10),
           decoration: const BoxDecoration(color: AppColors.outline, shape: BoxShape.circle),
         );
-    final chips = <Widget>[
-      item0(Symbols.analytics, '${item.languages.length} ${item.languages.length == 1 ? 'LANGUAGE' : 'LANGUAGES'}', primary: true),
-      if (item.duration != null) ...[dot(), item0(Symbols.schedule, '${item.duration} DURATION')],
-      if (item.speakers != null) ...[
-        dot(),
-        item0(Symbols.groups, '${item.speakers} ${item.speakers == 1 ? 'SPEAKER' : 'SPEAKERS'}'),
-      ],
+    // Teacher/live items have no detected languages, duration or speakers.
+    final entries = <(IconData, String, bool)>[
+      if (item.languages.isNotEmpty)
+        (Symbols.analytics, '${item.languages.length} ${item.languages.length == 1 ? 'LANGUAGE' : 'LANGUAGES'}', true),
+      if (item.duration != null) (Symbols.schedule, '${item.duration} DURATION', false),
+      if (item.speakers != null)
+        (Symbols.groups, '${item.speakers} ${item.speakers == 1 ? 'SPEAKER' : 'SPEAKERS'}', false),
     ];
-    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: chips);
+    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (var i = 0; i < entries.length; i++) ...[
+        if (i > 0) dot(),
+        item0(entries[i].$1, entries[i].$2, primary: entries[i].$3),
+      ],
+    ]);
   }
 
   Widget _sectionHeader(String label,
@@ -329,9 +339,55 @@ class _TranscriptionScreenState extends State<TranscriptionScreen> {
     );
   }
 
-  String _plainOriginal(HistoryItem item) => (item.segments ?? [])
-      .map((s) => '${s.speaker}: ${s.parts.map((p) => p.text).join(' ')}')
-      .join('\n');
+  String _plainOriginal(HistoryItem item) {
+    final conversation = item.conversation;
+    if (conversation != null && (item.segments ?? []).isEmpty) {
+      return conversation.map((t) => '${t.role}: ${t.text}').join('\n');
+    }
+    return (item.segments ?? [])
+        .map((s) => '${s.speaker}: ${s.parts.map((p) => p.text).join(' ')}')
+        .join('\n');
+  }
+
+  Widget _conversationBubble(HistoryItem item) {
+    final turns = item.conversation ?? const <ConversationTurn>[];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < turns.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            Row(children: [
+              Text(turns[i].role.toUpperCase(),
+                  style: AppType.body(
+                          size: 11,
+                          weight: FontWeight.w700,
+                          color: turns[i].isUser
+                              ? AppColors.primary
+                              : AppColors.onSurfaceVariant)
+                      .copyWith(letterSpacing: 1)),
+              const SizedBox(width: 8),
+              LangCodeChip(turns[i].lang),
+            ]),
+            const SizedBox(height: 4),
+            turns[i].isRtl
+                ? Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Text(turns[i].text, style: AppType.body(size: 15, height: 1.5)),
+                  )
+                : Text(turns[i].text, style: AppType.body(size: 15, height: 1.5)),
+          ],
+        ],
+      ),
+    );
+  }
 
   void _copy(String text) {
     Clipboard.setData(ClipboardData(text: text));

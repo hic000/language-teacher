@@ -339,6 +339,8 @@ class _HomeScreenState extends State<HomeScreen>
     final segs = item.segments;
     if (segs != null && segs.isNotEmpty) {
       text = segs.expand((s) => s.parts).map((p) => p.text).join(' ');
+    } else if (item.conversation != null && item.conversation!.isNotEmpty) {
+      text = item.conversation!.map((t) => t.text).join(' ');
     } else if (item.translationText != null) {
       text = item.translationText!;
     }
