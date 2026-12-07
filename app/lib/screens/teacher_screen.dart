@@ -114,8 +114,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
     final rt = RealtimeStt(
       apiKey: key,
-      targetLanguage: state.targetLanguage,
-      motherLanguage: state.motherLanguage,
+      languageHints: [
+        state.targetLanguage,
+        if (state.motherLanguage != state.targetLanguage) state.motherLanguage,
+      ],
       region: region,
     );
     try {

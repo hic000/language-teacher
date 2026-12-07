@@ -98,8 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: SegmentedToggle<String>(
                 value: s.mode,
                 onChanged: s.setMode,
-                // Real-Time isn't implemented yet — visible but locked.
-                disabled: const {'realtime'},
                 items: const [SegItem('batch', 'Batch'), SegItem('realtime', 'Real-Time')],
                 segHPad: 20,
                 segVPad: 8,
@@ -108,7 +106,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.only(left: 4),
-              child: Text('Real-Time transcription is coming soon.',
+              child: Text(
+                  'Batch: upload or record then transcribe. Real-Time: live transcription on the Record screen.',
                   style: AppType.body(size: 12, color: AppColors.tertiary)),
             ),
             const SizedBox(height: 24),
@@ -116,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 24),
             _goalSection(s),
             const SizedBox(height: 24),
-            if (s.mode == 'batch') ..._batch(context, s) else _realtime(),
+            if (s.mode == 'batch') ..._batch(context, s) else ..._realtime(context, s),
           ],
         ),
       ),
@@ -1416,7 +1415,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // ---------- Real-Time ----------
-  Widget _realtime() {
+  /// LIVE needs only the API key, region and language hints, so those stay
+  /// reachable (the batch-only tuning sections are hidden in this mode).
+  List<Widget> _realtime(BuildContext context, SettingsStore s) => [
+        _apiKeysSection(s),
+        const SizedBox(height: 24),
+        _label('LANGUAGE HINTS'),
+        const SizedBox(height: 12),
+        _plainCard(child: _hintsRow(context, s)),
+        const SizedBox(height: 24),
+        _liveInfoCard(),
+      ];
+
+  Widget _liveInfoCard() {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
@@ -1427,35 +1438,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       child: Column(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.primaryContainer, shape: BoxShape.circle),
-                child: const Text('🚀', style: TextStyle(fontSize: 40)),
-              ),
-              Positioned(
-                top: -4,
-                right: -8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: AppColors.warningAmber, borderRadius: BorderRadius.circular(999)),
-                  child: Text('Coming Soon',
-                      style: AppType.body(size: 10, weight: FontWeight.w700, color: const Color(0xFF0D3C48))),
-                ),
-              ),
-            ],
+          Container(
+            width: 80,
+            height: 80,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: AppColors.primaryContainer, shape: BoxShape.circle),
+            child: const Icon(Symbols.mic, size: 40, color: AppColors.primary, fill: 1),
           ),
           const SizedBox(height: 20),
-          Text('Real-Time Transcription',
+          Text('Live Transcription',
               style: AppType.headline(size: 20, color: const Color(0xFF0D3C48))),
           const SizedBox(height: 8),
           Text(
-            'Real-time transcription is currently in development and will be available in a future release.',
+            'Open the Record screen and pick LIVE: your speech is transcribed as you talk '
+            'and saved to History when you stop. The hints above bias the detection.',
             textAlign: TextAlign.center,
             style: AppType.body(size: 14, color: AppColors.onSurfaceVariant, height: 1.4),
           ),

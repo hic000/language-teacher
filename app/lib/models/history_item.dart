@@ -281,7 +281,7 @@ class HistoryItem {
         ?duration,
         // Old items persisted the lowercase display name — normalize.
         model == 'melia-1' ? 'Melia-1' : model,
-        if (isConversation && turns != null) '$turns turns',
+        if (isConversation && turns != null) '$turns ${turns == 1 ? 'turn' : 'turns'}',
         if (speakers != null) '$speakers ${speakers == 1 ? 'spk' : 'spks'}',
       ];
 

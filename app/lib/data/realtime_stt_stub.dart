@@ -6,12 +6,12 @@ import 'dart:typed_data';
 class RealtimeStt {
   RealtimeStt({
     required String apiKey,
-    required String targetLanguage,
-    required String motherLanguage,
+    required List<String> languageHints,
     String region = 'eu1',
   });
 
   Stream<String> get partials => const Stream.empty();
+  Stream<String> get finals => const Stream.empty();
 
   Future<void> start() async => throw UnsupportedError(
       'Canlı ses yalnızca mobil uygulamada kullanılabilir.');

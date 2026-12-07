@@ -102,8 +102,18 @@ void main() {
     expect(s.volume, 4);
   });
 
-  test('real-time mode never survives a restart (not implemented)', () async {
+  test('mode round-trips (real-time is available now)', () async {
     await box.put('config', jsonEncode({'mode': 'realtime'}));
+
+    final s = SettingsStore(box);
+    expect(s.mode, 'realtime');
+
+    s.setMode('batch');
+    expect(SettingsStore(box).mode, 'batch');
+  });
+
+  test('an unknown mode falls back to batch', () async {
+    await box.put('config', jsonEncode({'mode': 'something-else'}));
 
     expect(SettingsStore(box).mode, 'batch');
   });

@@ -50,7 +50,6 @@ class JobController extends ChangeNotifier {
     required String filename,
     required JobConfig config,
     required String title,
-    bool conversation = false,
   }) async {
     if (_busy) return;
     _busy = true;

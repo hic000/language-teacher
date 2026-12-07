@@ -81,10 +81,7 @@ class SettingsStore extends ChangeNotifier {
     if (raw is! String) return;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
-      mode = m['mode'] ?? mode;
-      // Real-Time is locked in the UI (not implemented) — never load into an
-      // unreachable state.
-      if (mode != 'batch') mode = 'batch';
+      mode = m['mode'] == 'realtime' ? 'realtime' : 'batch';
       region = m['region'] ?? region;
       model = m['model'] ?? model;
       // Old installs have no model key; sanitize unknown values to the default.

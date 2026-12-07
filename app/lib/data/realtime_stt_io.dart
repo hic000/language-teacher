@@ -19,19 +19,20 @@ class RealtimeSttException implements Exception {
 class RealtimeStt {
   RealtimeStt({
     required this.apiKey,
-    required this.targetLanguage,
-    required this.motherLanguage,
+    required this.languageHints,
     this.region = 'eu1',
   });
 
   final String apiKey;
-  final String targetLanguage;
-  final String motherLanguage;
+
+  /// Languages expected in the audio (biases `language: multi` recognition).
+  final List<String> languageHints;
   final String region;
 
   WebSocket? _ws;
   StreamSubscription? _sub;
   final _partials = StreamController<String>.broadcast();
+  final _finalSegments = StreamController<String>.broadcast();
   final _finals = StringBuffer();
   final _ready = Completer<void>();
   final _ended = Completer<String>();
@@ -41,11 +42,31 @@ class RealtimeStt {
   /// Revisable partial transcripts, emitted while the user is speaking.
   Stream<String> get partials => _partials.stream;
 
+  /// Finalized transcript segments, emitted while the user is speaking.
+  Stream<String> get finals => _finalSegments.stream;
+
   String get _url {
     final host =
         region == 'us1' ? 'us.rt.speechmatics.com' : 'eu.rt.speechmatics.com';
     return 'wss://$host/v2';
   }
+
+  /// The StartRecognition message (pure, so the config is testable).
+  static Map<String, dynamic> startMessage(List<String> languageHints) => {
+        'message': 'StartRecognition',
+        'audio_format': {
+          'type': 'raw',
+          'encoding': 'pcm_s16le',
+          'sample_rate': 16000,
+        },
+        'transcription_config': {
+          'model': 'melia-1',
+          'language': 'multi',
+          if (languageHints.isNotEmpty) 'language_hints': languageHints,
+          'enable_partials': true,
+          'max_delay': 0.7,
+        },
+      };
 
   Future<void> start() async {
     final ws = await WebSocket.connect(
@@ -55,24 +76,7 @@ class RealtimeStt {
     _ws = ws;
     _sub = ws.listen(_onMessage, onError: _fail, onDone: _onDone);
 
-    ws.add(jsonEncode({
-      'message': 'StartRecognition',
-      'audio_format': {
-        'type': 'raw',
-        'encoding': 'pcm_s16le',
-        'sample_rate': 16000,
-      },
-      'transcription_config': {
-        'model': 'melia-1',
-        'language': 'multi',
-        'language_hints': [
-          targetLanguage,
-          if (motherLanguage != targetLanguage) motherLanguage,
-        ],
-        'enable_partials': true,
-        'max_delay': 0.7,
-      },
-    }));
+    ws.add(jsonEncode(startMessage(languageHints)));
     await _ready.future.timeout(const Duration(seconds: 10));
   }
 
@@ -87,7 +91,10 @@ class RealtimeStt {
   /// Ends the stream and resolves with the final transcript.
   Future<String> finish() async {
     final ws = _ws;
-    if (ws == null) return _finals.toString().trim();
+    if (ws == null) {
+      if (!_finalSegments.isClosed) await _finalSegments.close();
+      return _finals.toString().trim();
+    }
     ws.add(jsonEncode({'message': 'EndOfStream', 'last_seq_no': _sentChunks}));
     String text;
     try {
@@ -110,6 +117,7 @@ class RealtimeStt {
     _sub = null;
     await ws?.close();
     if (!_partials.isClosed) await _partials.close();
+    if (!_finalSegments.isClosed) await _finalSegments.close();
     if (!_ended.isCompleted) _ended.complete(_finals.toString().trim());
   }
 
@@ -131,7 +139,10 @@ class RealtimeStt {
       }
     } else if (type == 'AddTranscript') {
       final text = msg['metadata']?['transcript'] as String?;
-      if (text != null) _finals.write(text);
+      if (text != null && text.isNotEmpty) {
+        _finals.write(text);
+        if (!_finalSegments.isClosed) _finalSegments.add(text);
+      }
     } else if (type == 'EndOfTranscript') {
       if (!_ended.isCompleted) _ended.complete(_finals.toString().trim());
     } else if (type == 'Error') {

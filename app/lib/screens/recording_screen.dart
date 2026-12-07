@@ -8,8 +8,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
+import '../data/api_keys.dart';
 import '../data/audio_file.dart';
+import '../data/realtime_stt.dart';
+import '../models/history_item.dart';
 import '../routes.dart';
+import '../state/history_store.dart';
 import '../state/job_controller.dart';
 import '../state/settings_store.dart';
 import '../state/speaker_store.dart';
@@ -37,6 +41,13 @@ class _RecordingScreenState extends State<RecordingScreen>
   String _mode = 'single';
   String? _path;
 
+  // LIVE mode: streaming mic audio to Speechmatics Realtime.
+  RealtimeStt? _realtime;
+  StreamSubscription<Uint8List>? _audioSub;
+  Completer<void>? _audioDone;
+  String _partial = '';
+  final List<String> _finals = [];
+
   Timer? _viz;
   Timer? _clock;
   late final AnimationController _pulse = AnimationController(
@@ -46,6 +57,9 @@ class _RecordingScreenState extends State<RecordingScreen>
   @override
   void initState() {
     super.initState();
+    _mode = context.read<SettingsStore>().mode == 'realtime'
+        ? 'conversation'
+        : 'single';
     _viz = Timer.periodic(const Duration(milliseconds: 120), (_) {
       if (!mounted) return;
       setState(() {
@@ -62,6 +76,8 @@ class _RecordingScreenState extends State<RecordingScreen>
     _viz?.cancel();
     _clock?.cancel();
     _pulse.dispose();
+    _audioSub?.cancel();
+    _realtime?.cancel();
     _recorder.dispose();
     super.dispose();
   }
@@ -69,7 +85,13 @@ class _RecordingScreenState extends State<RecordingScreen>
   Future<void> _toggle() async {
     if (_starting) return;
     if (!_recording) {
-      await _startRecording();
+      if (_mode == 'conversation') {
+        await _startLive();
+      } else {
+        await _startRecording();
+      }
+    } else if (_mode == 'conversation') {
+      await _stopLive();
     } else {
       await _stopAndSubmit();
     }
@@ -155,9 +177,130 @@ class _RecordingScreenState extends State<RecordingScreen>
           filename: 'recording.m4a',
           config: settings.snapshot(speakers: context.read<SpeakerStore>().profiles),
           title: 'Recording $stamp',
-          conversation: _mode == 'conversation',
         );
     Navigator.pushReplacementNamed(context, Routes.synthesizing);
+  }
+
+  /// Starts a LIVE session: streams the mic to Speechmatics Realtime and
+  /// shows the transcript as it arrives.
+  Future<void> _startLive() async {
+    setState(() => _starting = true);
+    RealtimeStt? rt;
+    try {
+      final ok = await _recorder.hasPermission();
+      if (!ok) {
+        if (mounted) _snack('Mikrofon izni gerekli.');
+        return;
+      }
+      final key = await ApiKeys().speechmatics();
+      if (key == null || key.isEmpty) {
+        if (mounted) {
+          _snack('Canlı mod için Ayarlar → API Erişimi bölümünden '
+              'Speechmatics anahtarı ekleyin.');
+        }
+        return;
+      }
+      if (!mounted) return;
+      final settings = context.read<SettingsStore>();
+      rt = RealtimeStt(
+        apiKey: key,
+        languageHints: settings.languageHints,
+        region: settings.region,
+      );
+      await rt.start();
+      final stream = await _recorder.startStream(
+        RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+      );
+      rt.partials.listen((text) {
+        if (mounted) setState(() => _partial = text);
+      });
+      rt.finals.listen((text) {
+        if (mounted) {
+          setState(() {
+            _finals.add(text);
+            _partial = '';
+          });
+        }
+      });
+      final done = Completer<void>();
+      _audioDone = done;
+      _audioSub = stream.listen(rt.sendAudio, onDone: () {
+        if (!done.isCompleted) done.complete();
+      });
+      _realtime = rt;
+      _seconds = 0;
+      _finals.clear();
+      _partial = '';
+      setState(() => _recording = true);
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _seconds++);
+      });
+    } catch (e) {
+      await rt?.cancel();
+      _realtime = null;
+      if (mounted) _snack('Canlı kayıt başlatılamadı: $e');
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  /// Ends the LIVE session and saves the transcript to History.
+  Future<void> _stopLive() async {
+    _clock?.cancel();
+    setState(() {
+      _recording = false;
+      _partial = '';
+    });
+    final rt = _realtime;
+    _realtime = null;
+    try {
+      await _recorder.stop();
+    } catch (_) {}
+    // Let the recorder's remaining chunks reach the socket before we end.
+    await _audioDone?.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+    _audioDone = null;
+    await _audioSub?.cancel();
+    _audioSub = null;
+    if (rt == null) return;
+
+    String text;
+    try {
+      text = await rt.finish();
+    } catch (e) {
+      if (mounted) _snack('Canlı transkript alınamadı: $e');
+      return;
+    }
+    final trimmed = text.trim();
+    if (!mounted) return;
+    if (trimmed.isEmpty) {
+      _snack('Konuşma algılanamadı. Tekrar deneyin.');
+      return;
+    }
+
+    final now = DateTime.now();
+    final stamp = TimeOfDay.fromDateTime(now).format(context);
+    context.read<HistoryStore>().add(HistoryItem(
+          id: 'live_${now.microsecondsSinceEpoch}',
+          type: HistoryType.conversation,
+          title: 'Canlı kayıt $stamp',
+          jobId: '',
+          languages: const [],
+          relativeLabel: 'Just now',
+          bucket: 'today',
+          turns: 1,
+          conversation: [
+            ConversationTurn(role: 'Live', lang: 'auto', text: trimmed),
+          ],
+          model: 'melia-1',
+          createdAt: now,
+        ));
+    Navigator.pushReplacementNamed(context, Routes.history);
   }
 
   void _snack(String msg) => ScaffoldMessenger.of(context)
@@ -182,9 +325,15 @@ class _RecordingScreenState extends State<RecordingScreen>
         child: Column(
           children: [
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+              // Short screens must scroll, not overflow; tall ones keep the
+              // content vertically centred (minHeight = viewport).
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                   SizedBox(
                     height: 160,
                     child: Row(
@@ -208,23 +357,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // Short clips give the omnilingual model too little signal
-                  // for reliable language detection — nudge toward 14s+.
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Symbols.tips_and_updates, size: 16, color: AppColors.primary),
-                      const SizedBox(width: 8),
-                      Text('Tip: record at least 14 seconds for best results',
-                          style: AppType.body(
-                              size: 12, weight: FontWeight.w600, color: AppColors.primary)),
-                    ]),
-                  ),
+                  _mode == 'conversation' ? _livePreview() : _tipChip(),
                   const SizedBox(height: 12),
                   Text(_time,
                       style: AppType.mono(size: 64, weight: FontWeight.w700, color: AppColors.onSurface)
@@ -281,6 +414,9 @@ class _RecordingScreenState extends State<RecordingScreen>
                   const SizedBox(height: 24),
                   _statusChip(),
                 ],
+                    ),
+                  ),
+                ),
               ),
             ),
             Padding(
@@ -322,25 +458,72 @@ class _RecordingScreenState extends State<RecordingScreen>
     );
   }
 
-  Widget _modeSwitcher() {
-    Widget btn(String value, String label, {bool enabled = true}) {
-      final active = _mode == value;
-      final seg = AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+  /// Short clips give the omnilingual model too little signal for reliable
+  /// language detection — nudge toward 14s+.
+  Widget _tipChip() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
         ),
-        child: Text(label,
-            style: AppType.labelCaps(
-                size: 10, color: active ? Colors.white : AppColors.onSurfaceVariant)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Symbols.tips_and_updates, size: 16, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Text('Tip: record at least 14 seconds for best results',
+              style: AppType.body(
+                  size: 12, weight: FontWeight.w600, color: AppColors.primary)),
+        ]),
       );
-      // Live = the upcoming real-time mode; visible but not selectable yet.
-      if (!enabled) return Opacity(opacity: 0.4, child: seg);
+
+  /// Same slot as the tip, so the layout never shifts: shows the running
+  /// transcript (last final + the revisable partial) while LIVE records.
+  Widget _livePreview() {
+    final accent = _recording ? AppColors.recordActive : AppColors.primary;
+    final text = _partial.isNotEmpty
+        ? _partial
+        : _finals.isNotEmpty
+            ? _finals.last
+            : _recording
+                ? 'Dinleniyor… konuşun'
+                : 'LIVE: canlı transkript için başlat';
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(_recording ? Symbols.graphic_eq : Symbols.mic, size: 16, color: accent),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.body(size: 12, weight: FontWeight.w600, color: accent)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _modeSwitcher() {
+    Widget btn(String value, String label) {
+      final active = _mode == value;
       return GestureDetector(
         onTap: _recording ? null : () => setState(() => _mode = value),
-        child: seg,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(label,
+              style: AppType.labelCaps(
+                  size: 10, color: active ? Colors.white : AppColors.onSurfaceVariant)),
+        ),
       );
     }
 
@@ -353,7 +536,7 @@ class _RecordingScreenState extends State<RecordingScreen>
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         btn('single', 'RECORD'),
-        btn('conversation', 'LIVE', enabled: false),
+        btn('conversation', 'LIVE'),
       ]),
     );
   }
@@ -369,7 +552,12 @@ class _RecordingScreenState extends State<RecordingScreen>
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Symbols.language, size: 16, color: AppColors.primary),
         const SizedBox(width: 12),
-        Text(_recording ? 'Recording — tap to transcribe' : 'Listening for any language...',
+        Text(
+            _recording
+                ? (_mode == 'conversation'
+                    ? 'Recording live — tap to stop'
+                    : 'Recording — tap to transcribe')
+                : 'Listening for any language...',
             style: AppType.body(
                 size: 14, weight: FontWeight.w500, color: AppColors.onSurfaceVariant)),
       ]),
