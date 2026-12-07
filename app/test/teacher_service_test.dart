@@ -128,6 +128,67 @@ void main() {
       service.dispose();
     });
 
+    test('retries once on 503 and succeeds', () async {
+      var calls = 0;
+      final mockClient = MockClient((req) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response('{"error":{"message":"high demand"}}', 503);
+        }
+        final payload = {
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {
+                    'text': jsonEncode({
+                      'target_language': 'en',
+                      'translation_of_question': '',
+                      'explanation': 'ok',
+                      'target_language_response': 'ok',
+                      'vocabulary': <Map<String, dynamic>>[],
+                      'examples': <String>[],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        };
+        return http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
+      });
+
+      final service = TeacherService(apiKey: 'k', httpClient: mockClient);
+      final resp = await service.ask(
+        question: 'q',
+        targetLanguage: 'en',
+        motherLanguage: 'tr',
+        sessionId: 's5',
+      );
+      expect(calls, 2);
+      expect(resp.targetLanguage, 'en');
+      service.dispose();
+    });
+
+    test('503 twice surfaces a friendly overload message', () async {
+      final mockClient = MockClient(
+        (_) async => http.Response('{"error":{"message":"high demand"}}', 503),
+      );
+
+      final service = TeacherService(apiKey: 'k', httpClient: mockClient);
+      await expectLater(
+        service.ask(
+          question: 'q',
+          targetLanguage: 'en',
+          motherLanguage: 'tr',
+          sessionId: 's6',
+        ),
+        throwsA(isA<TeacherException>()
+            .having((e) => e.message, 'message', contains('yoğun'))),
+      );
+      service.dispose();
+    });
+
     test('throws TeacherException on API error', () async {
       final mockClient = MockClient((_) async {
         return http.Response(

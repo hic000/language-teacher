@@ -52,42 +52,42 @@ class TeacherService {
     );
 
     final uri = Uri.parse('$_endpoint/$model:generateContent');
+    final requestBody = jsonEncode({
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': prompt},
+            if (imageBytes != null)
+              {
+                'inline_data': {
+                  'mime_type': imageMimeType,
+                  'data': base64Encode(imageBytes),
+                }
+              },
+          ],
+        }
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
+        'responseSchema': _schema,
+        'temperature': 0.3,
+      },
+      'systemInstruction': {
+        'parts': [
+          {'text': _systemPrompt(targetLanguage, motherLanguage)}
+        ]
+      },
+    });
+
     http.Response resp;
     try {
-      resp = await _http.post(
-        uri,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: jsonEncode({
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {'text': prompt},
-                if (imageBytes != null)
-                  {
-                    'inline_data': {
-                      'mime_type': imageMimeType,
-                      'data': base64Encode(imageBytes),
-                    }
-                  },
-              ],
-            }
-          ],
-          'generationConfig': {
-            'responseMimeType': 'application/json',
-            'responseSchema': _schema,
-            'temperature': 0.3,
-          },
-          'systemInstruction': {
-            'parts': [
-              {'text': _systemPrompt(targetLanguage, motherLanguage)}
-            ]
-          },
-        }),
-      );
+      resp = await _post(uri, requestBody);
+      // 503 (model overloaded) and 429 (rate limit) are transient: retry once.
+      if (resp.statusCode == 503 || resp.statusCode == 429) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        resp = await _post(uri, requestBody);
+      }
     } on http.ClientException {
       throw const TeacherException(
         'İnternet bağlantısı yok veya sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.',
@@ -177,7 +177,21 @@ class TeacherService {
     ],
   };
 
+  Future<http.Response> _post(Uri uri, String body) => _http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: body,
+      );
+
   String _friendlyError(http.Response resp) {
+    if (resp.statusCode == 503 || resp.statusCode == 429) {
+      return 'Gemini şu an yoğun (HTTP ${resp.statusCode}). '
+          'Ayarlar → GEMINI MODEL bölümünden Flash-Lite bir model seçebilir '
+          'veya biraz sonra tekrar deneyebilirsiniz.';
+    }
     final raw = utf8.decode(resp.bodyBytes);
     try {
       final m = jsonDecode(raw);
