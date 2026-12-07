@@ -17,10 +17,14 @@ enum JobPhase { idle, submitting, polling, parsing, translating, done, error }
 /// screen. Produces a [HistoryItem], saves it to [HistoryStore], and exposes
 /// the result id for navigation.
 class JobController extends ChangeNotifier {
-  JobController({required this.apiKeys, required this.history});
+  JobController({required this.apiKeys, required this.history, this.clientFactory});
 
   final ApiKeys apiKeys;
   final HistoryStore history;
+
+  /// Builds the Speechmatics client for a job. Tests inject a mocked one;
+  /// production uses the real REST client.
+  final SpeechmaticsClient Function(String apiKey, String region)? clientFactory;
 
   JobPhase phase = JobPhase.idle;
   String? error;
@@ -65,7 +69,8 @@ class JobController extends ChangeNotifier {
       }
       if (audioBytes.isEmpty) throw 'The selected audio file is empty.';
 
-      sm = SpeechmaticsClient(apiKey: smKey, region: config.region);
+      sm = clientFactory?.call(smKey, config.region) ??
+          SpeechmaticsClient(apiKey: smKey, region: config.region);
       final body = ConfigMapper.build(config);
       final jobId = await sm.submitJob(
         audioBytes: audioBytes,
