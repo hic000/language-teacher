@@ -37,6 +37,14 @@ class VocabularyCard {
   DateTime nextReview;
   final String sourceSessionId;
 
+  /// Stable id for a word in one target language: re-asking the same word
+  /// updates the same SRS card instead of creating a duplicate.
+  static String idFor(String word, String targetLanguage) {
+    final normalized =
+        word.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '_');
+    return '${targetLanguage.toLowerCase()}_$normalized';
+  }
+
   // ---- Leitner SRS ----
   static final _delays = [
     const Duration(minutes: 5),

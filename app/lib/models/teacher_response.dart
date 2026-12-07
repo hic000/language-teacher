@@ -35,9 +35,8 @@ class TeacherResponse {
       final m = Map<String, dynamic>.from(raw);
       final word = (m['word'] as String? ?? '').trim();
       if (word.isEmpty) continue;
-      final normalized = word.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
       cards.add(VocabularyCard(
-        id: '${sessionId}_$normalized',
+        id: VocabularyCard.idFor(word, targetLang),
         word: word,
         phonetic: m['phonetic'] as String? ?? '',
         meaning: m['meaning'] as String? ?? '',

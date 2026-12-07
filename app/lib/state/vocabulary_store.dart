@@ -7,21 +7,30 @@ import '../models/vocabulary_card.dart';
 
 /// Hive-backed store for all [VocabularyCard]s.
 /// Each card is stored as a JSON string keyed by [VocabularyCard.id].
+///
+/// Cards are keyed by word + target language ([VocabularyCard.idFor]), so
+/// asking about the same word twice updates one SRS card instead of creating
+/// duplicates. Entries saved under older session-scoped ids are merged into
+/// the canonical key on startup.
 class VocabularyStore extends ChangeNotifier {
-  VocabularyStore(this._box);
+  VocabularyStore(this._box) {
+    _migrateLegacyIds();
+  }
 
   static const boxName = 'vocabulary';
   final Box _box;
 
+  static VocabularyCard? _decode(dynamic raw) {
+    if (raw is! String) return null;
+    try {
+      return VocabularyCard.fromMap(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
   List<VocabularyCard> get all => _box.values
-      .map((v) {
-        try {
-          return VocabularyCard.fromMap(
-              jsonDecode(v as String) as Map<String, dynamic>);
-        } catch (_) {
-          return null;
-        }
-      })
+      .map(_decode)
       .whereType<VocabularyCard>()
       .toList()
     ..sort((a, b) => b.lastSeen.compareTo(a.lastSeen));
@@ -37,17 +46,52 @@ class VocabularyStore extends ChangeNotifier {
 
   bool contains(String id) => _box.containsKey(id);
 
+  /// Keeps the SRS progress of whichever card is further along while taking
+  /// the newest lesson content (re-saving a word must never reset mastery).
+  static Map<String, dynamic> _merged(VocabularyCard a, VocabularyCard b) {
+    final srs = a.mastery >= b.mastery ? a : b;
+    final content = a.lastSeen.isAfter(b.lastSeen) ? a : b;
+    return content.toMap()
+      ..['mastery'] = srs.mastery
+      ..['lastSeen'] = srs.lastSeen.toIso8601String()
+      ..['nextReview'] = srs.nextReview.toIso8601String();
+  }
+
+  void _write(VocabularyCard card) {
+    final existing = _decode(_box.get(card.id));
+    _box.put(
+      card.id,
+      jsonEncode(existing == null ? card.toMap() : _merged(existing, card)),
+    );
+  }
+
   void upsert(VocabularyCard card) {
-    _box.put(card.id, jsonEncode(card.toMap()));
+    _write(card);
     notifyListeners();
   }
 
   void upsertAll(List<VocabularyCard> cards) {
     if (cards.isEmpty) return;
     for (final c in cards) {
-      _box.put(c.id, jsonEncode(c.toMap()));
+      _write(c);
     }
     notifyListeners();
+  }
+
+  /// One-time merge of cards saved under the old session-prefixed ids into the
+  /// canonical word+language key, keeping the most advanced SRS state.
+  void _migrateLegacyIds() {
+    for (final key in _box.keys.toList()) {
+      final card = _decode(_box.get(key));
+      if (card == null || card.word.trim().isEmpty) continue;
+      final canonical = VocabularyCard.idFor(card.word, card.targetLanguage);
+      if (canonical == key) continue;
+      final existing = _decode(_box.get(canonical));
+      final map = existing == null ? card.toMap() : _merged(existing, card);
+      map['id'] = canonical;
+      _box.put(canonical, jsonEncode(map));
+      _box.delete(key);
+    }
   }
 
   void delete(String id) {

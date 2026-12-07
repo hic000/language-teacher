@@ -55,7 +55,7 @@ void main() {
       expect(first.difficulty, 1);
       expect(first.targetLanguage, 'en');
       expect(first.motherLanguage, 'tr');
-      expect(first.id, '${sessionId}_cat');
+      expect(first.id, 'en_cat');
     });
 
     test('parses examples list', () {
@@ -80,7 +80,7 @@ void main() {
         ];
       final resp = TeacherResponse.fromJson(json, sessionId, 'en', 'tr');
       expect(resp.vocabulary.length, 1);
-      expect(resp.vocabulary.first.id, '${sessionId}_hello_world');
+      expect(resp.vocabulary.first.id, 'en_hello_world');
       expect(resp.vocabulary.first.difficulty, 5);
     });
 

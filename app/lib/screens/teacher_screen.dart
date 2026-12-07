@@ -460,6 +460,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
   Widget _buildResponse(BuildContext context, TeacherState state) {
     final resp = state.response!;
+    final bank = context.watch<VocabularyStore>();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       children: [
@@ -540,7 +541,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
           ...resp.vocabulary.map(
             (card) => VocabularyCardWidget(
               card: card,
-              saved: _savedIds.contains(card.id),
+              saved: _savedIds.contains(card.id) || bank.contains(card.id),
               onSave: () => _saveOne(context, state, card),
             ),
           ),
