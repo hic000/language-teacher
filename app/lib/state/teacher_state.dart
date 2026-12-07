@@ -9,6 +9,7 @@ import '../data/transcript_parser.dart';
 import '../models/gemini_models.dart';
 import '../models/history_item.dart';
 import '../models/job_config.dart';
+import '../models/lang_catalog.dart';
 import '../models/teacher_response.dart';
 import '../models/vocabulary_card.dart';
 import 'history_store.dart';
@@ -25,17 +26,12 @@ class TeacherLanguage {
   final String label;
 }
 
-const teacherLanguages = [
-  TeacherLanguage('en', 'English'),
-  TeacherLanguage('tr', 'Türkçe'),
-  TeacherLanguage('de', 'Deutsch'),
-  TeacherLanguage('es', 'Español'),
-  TeacherLanguage('fr', 'Français'),
-  TeacherLanguage('it', 'Italiano'),
-  TeacherLanguage('ja', '日本語'),
-  TeacherLanguage('ar', 'العربية'),
-  TeacherLanguage('ru', 'Русский'),
-];
+/// Every language Speechmatics understands (the same catalog the pickers use),
+/// labelled with its native name so learners recognize their own language.
+final teacherLanguages = ([...LangCatalog.all]
+      ..sort((a, b) => a.name.compareTo(b.name)))
+    .map((l) => TeacherLanguage(l.code, l.native.isEmpty ? l.name : l.native))
+    .toList(growable: false);
 
 /// ChangeNotifier that drives the Teacher screen.
 ///
@@ -55,7 +51,13 @@ class TeacherState extends ChangeNotifier {
         _vocabStore = vocabularyStore,
         _statsStore = statsStore,
         _historyStore = historyStore,
-        _settingsStore = settingsStore;
+        _settingsStore = settingsStore {
+    final s = settingsStore;
+    if (s != null) {
+      targetLanguage = s.teacherTargetLanguage;
+      motherLanguage = s.teacherMotherLanguage;
+    }
+  }
 
   final ApiKeys _apiKeys;
   final VocabularyStore _vocabStore;
@@ -266,11 +268,13 @@ class TeacherState extends ChangeNotifier {
 
   void setTargetLanguage(String code) {
     targetLanguage = code;
+    _settingsStore?.setTeacherTargetLanguage(code);
     notifyListeners();
   }
 
   void setMotherLanguage(String code) {
     motherLanguage = code;
+    _settingsStore?.setTeacherMotherLanguage(code);
     notifyListeners();
   }
 

@@ -5,6 +5,7 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 import '../models/gemini_models.dart';
 import '../models/job_config.dart';
+import '../models/lang_catalog.dart';
 import '../models/speaker_profile.dart';
 
 /// Persisted transcription settings — the single source of truth that drives
@@ -70,6 +71,9 @@ class SettingsStore extends ChangeNotifier {
   int dailyGoal = 10;
   // Gemini model used by the Teacher and the Gemini translation provider.
   String geminiModel = defaultGeminiModel;
+  // Teacher language pair (native → learned), persisted so a restart keeps it.
+  String teacherMotherLanguage = 'tr';
+  String teacherTargetLanguage = 'en';
 
   // ---- persistence ----
   void _load() {
@@ -106,9 +110,9 @@ class SettingsStore extends ChangeNotifier {
       customDict = m['customDict'] ?? customDict;
       customDictText = m['customDictText'] ?? customDictText;
       translation = m['translation'] ?? translation;
-      translation = m['translation'] ?? translation;
       translateProvider = m['translateProvider'] ?? translateProvider;
       targetLanguageCode = m['targetLanguageCode'] ?? targetLanguageCode;
+      targetLanguageName = m['targetLanguageName'] ?? targetLanguageName;
       audioFiltering = m['audioFiltering'] ?? audioFiltering;
       volume = (m['volume'] as num?)?.toDouble() ?? volume;
       punctuation = m['punctuation'] ?? punctuation;
@@ -134,6 +138,15 @@ class SettingsStore extends ChangeNotifier {
       // A retired model must never strand the user on a dead id.
       if (!geminiModelOptions.any((o) => o.id == geminiModel)) {
         geminiModel = defaultGeminiModel;
+      }
+      // Unknown/retired language codes fall back to the defaults.
+      final teacherMother = m['teacherMotherLanguage'] as String?;
+      if (teacherMother != null && LangCatalog.info(teacherMother) != null) {
+        teacherMotherLanguage = teacherMother;
+      }
+      final teacherTarget = m['teacherTargetLanguage'] as String?;
+      if (teacherTarget != null && LangCatalog.info(teacherTarget) != null) {
+        teacherTargetLanguage = teacherTarget;
       }
 
       // v1 → v2 migration: audio filtering shipped (locked) with a destructive
@@ -195,6 +208,8 @@ class SettingsStore extends ChangeNotifier {
         'speechRate': speechRate,
         'dailyGoal': dailyGoal,
         'geminiModel': geminiModel,
+        'teacherMotherLanguage': teacherMotherLanguage,
+        'teacherTargetLanguage': teacherTargetLanguage,
       };
 
   /// Classic engine (standard/enhanced) vs the next-gen omni-v1.
@@ -245,6 +260,10 @@ class SettingsStore extends ChangeNotifier {
   void setSpeechRate(double v) => _commit(() => speechRate = v);
   void setDailyGoal(int v) => _commit(() => dailyGoal = v);
   void setGeminiModel(String v) => _commit(() => geminiModel = v);
+  void setTeacherMotherLanguage(String v) =>
+      _commit(() => teacherMotherLanguage = v);
+  void setTeacherTargetLanguage(String v) =>
+      _commit(() => teacherTargetLanguage = v);
 
   /// Immutable snapshot for one job. [speakers] = the enrolled profiles to
   /// identify (callers pass SpeakerStore.profiles; the list is copied so

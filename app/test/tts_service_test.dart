@@ -15,7 +15,7 @@ void main() {
     });
 
     test('falls back to the lower-cased code itself', () {
-      expect(TtsService.localeFor('cmn'), 'cmn');
+      expect(TtsService.localeFor('qq'), 'qq');
     });
   });
 }

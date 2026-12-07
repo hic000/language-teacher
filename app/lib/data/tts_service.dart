@@ -26,6 +26,10 @@ class TtsService {
       'ja': 'ja-JP',
       'ar': 'ar-SA',
       'ru': 'ru-RU',
+      // Speechmatics uses ISO 639-3 codes for the Chinese variants; TTS
+      // engines know them by their BCP-47 Chinese locale names instead.
+      'cmn': 'zh-CN',
+      'yue': 'zh-HK',
     };
     return locales[code.toLowerCase()] ?? code.toLowerCase();
   }
