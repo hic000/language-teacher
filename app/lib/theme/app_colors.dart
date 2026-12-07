@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Speechmatics Translate brand palette (jade-led, light/bright).
 /// Distilled from the 8 Lovable reference screens into one coherent token set.

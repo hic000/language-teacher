@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
@@ -107,7 +107,10 @@ class AppTheme {
     );
 
     return base.copyWith(
-      textTheme: GoogleFonts.dmSansTextTheme(base.textTheme).apply(
+      // google_fonts' TextTheme helper still speaks the legacy material
+      // TextTheme; apply the family to the new one instead.
+      textTheme: base.textTheme.apply(
+        fontFamily: GoogleFonts.dmSans().fontFamily,
         bodyColor: AppColors.onSurface,
         displayColor: AppColors.onSurface,
       ),
