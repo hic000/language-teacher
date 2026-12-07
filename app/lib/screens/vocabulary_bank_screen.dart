@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../data/share_text.dart';
+import '../data/vocabulary_csv.dart';
 import '../models/vocabulary_card.dart';
 import '../routes.dart';
 import '../state/study_stats_store.dart';
@@ -61,7 +63,16 @@ class _VocabularyBankScreenState extends State<VocabularyBankScreen> {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: const BrandTopBar(leading: TopBarLeading.back),
+      appBar: BrandTopBar(
+        leading: TopBarLeading.back,
+        trailing: [
+          IconButton(
+            onPressed: () => _exportCsv(store),
+            tooltip: 'CSV olarak paylaş',
+            icon: const Icon(Symbols.ios_share, color: AppColors.onSurface),
+          ),
+        ],
+      ),
       bottomNavigationBar: const SpeechBottomNav(current: SpeechTab.none),
       body: SafeArea(
         child: Column(
@@ -72,7 +83,7 @@ class _VocabularyBankScreenState extends State<VocabularyBankScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _StatsRow(
-                    streak: stats.currentStreak,
+                    streak: stats.displayStreak,
                     total: store.totalCount,
                     due: dueCount,
                     mastered: store.mastered.length,
@@ -182,6 +193,25 @@ class _VocabularyBankScreenState extends State<VocabularyBankScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _exportCsv(VocabularyStore store) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final cards = store.all;
+    if (cards.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('Kelime bankası boş.')));
+      return;
+    }
+    if (!canShareFiles) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Paylaşım bu platformda kullanılamıyor.')));
+      return;
+    }
+    await shareTextAsFile(
+      content: vocabularyToCsv(cards),
+      baseName: 'kelime-bankasi',
+      extension: 'csv',
     );
   }
 

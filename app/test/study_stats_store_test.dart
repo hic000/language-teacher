@@ -75,6 +75,21 @@ void main() {
     expect(s.activitiesOn(yesterday), 1);
   });
 
+  test('a streak from days ago displays as 0', () {
+    final s = StudyStatsStore(box);
+    s.recordReview(now: DateTime.now().subtract(const Duration(days: 3)));
+
+    expect(s.currentStreak, 1); // stored value is untouched
+    expect(s.displayStreak, 0); // but the UI must not claim it
+  });
+
+  test("yesterday's streak still displays", () {
+    final s = StudyStatsStore(box);
+    s.recordReview(now: DateTime.now().subtract(const Duration(days: 1)));
+
+    expect(s.displayStreak, 1);
+  });
+
   test('state survives a restart', () {
     final now = DateTime.now();
     final s = StudyStatsStore(box);

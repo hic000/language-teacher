@@ -417,8 +417,8 @@ class _HomeScreenState extends State<HomeScreen>
                 style: AppType.labelCaps(size: 11, color: AppColors.primary),
               ),
               const Spacer(),
-              if (stats.currentStreak > 0)
-                _miniPill('${stats.currentStreak} GÜN SERİ', mono: true),
+              if (stats.displayStreak > 0)
+                _miniPill('${stats.displayStreak} GÜN SERİ', mono: true),
             ],
           ),
           const SizedBox(height: 12),

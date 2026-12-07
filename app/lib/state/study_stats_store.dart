@@ -28,6 +28,19 @@ class StudyStatsStore extends ChangeNotifier {
 
   int get activitiesToday => activitiesOn(DateTime.now());
 
+  /// [currentStreak] as it should be shown today: a streak only survives
+  /// while the last study day is today or yesterday. The stored value stays
+  /// untouched until the next activity rolls it over.
+  int get displayStreak {
+    if (lastStudyDay.isEmpty) return 0;
+    final day = DateTime.tryParse(lastStudyDay);
+    if (day == null) return 0;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final last = DateTime(day.year, day.month, day.day);
+    return today.difference(last).inDays <= 1 ? currentStreak : 0;
+  }
+
   void _load() {
     final raw = _box.get(_key);
     if (raw is! String) return;

@@ -38,27 +38,35 @@ class GeminiTranslateClient implements TranslateClient {
           'containing the translations in the same order, no explanations.\n\n'
           '${jsonEncode(batch)}';
 
-      final resp = await _http.post(
-        Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+      final uri = Uri.parse(
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent');
+      final body = jsonEncode({
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': prompt}
+            ],
+          }
+        ],
+        'generationConfig': {
+          'responseMimeType': 'application/json',
         },
-        body: jsonEncode({
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {'text': prompt}
-              ],
-            }
-          ],
-          'generationConfig': {
-            'responseMimeType': 'application/json',
-          },
-        }),
-      );
+      });
+      const headers = {'Content-Type': 'application/json'};
+      var resp = await _http.post(uri, headers: {
+        ...headers,
+        'x-goog-api-key': apiKey,
+      }, body: body);
+      // 503 (model overloaded) and 429 (rate limit) are transient: retry once,
+      // same as the Teacher.
+      if (resp.statusCode == 503 || resp.statusCode == 429) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        resp = await _http.post(uri, headers: {
+          ...headers,
+          'x-goog-api-key': apiKey,
+        }, body: body);
+      }
 
       if (resp.statusCode != 200) {
         throw TranslateException(_friendly(resp));

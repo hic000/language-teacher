@@ -325,7 +325,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
               children: [
                 _MiniStatChip(
                   icon: Symbols.local_fire_department,
-                  label: '${stats.currentStreak} gün seri',
+                  label: '${stats.displayStreak} gün seri',
                   color: AppColors.amber,
                 ),
                 _MiniStatChip(
