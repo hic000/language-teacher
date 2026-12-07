@@ -1,0 +1,74 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:language_teacher/state/study_stats_store.dart';
+
+void main() {
+  late Directory dir;
+  late Box box;
+
+  setUpAll(() async {
+    dir = await Directory.systemTemp.createTemp('study_stats_test');
+    Hive.init(dir.path);
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+    await dir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    box = await Hive.openBox('stats');
+  });
+
+  tearDown(() async {
+    await box.deleteFromDisk();
+  });
+
+  test('same-day activity keeps the streak and counts reviews', () {
+    final s = StudyStatsStore(box);
+    s.recordReview(now: DateTime(2026, 1, 1, 9));
+    s.recordReview(now: DateTime(2026, 1, 1, 20));
+
+    expect(s.currentStreak, 1);
+    expect(s.reviewedToday, 2);
+    expect(s.totalReviews, 2);
+  });
+
+  test('next day continues the streak and resets today counters', () {
+    final s = StudyStatsStore(box);
+    s.recordReview(now: DateTime(2026, 1, 1, 9));
+    s.recordReview(now: DateTime(2026, 1, 2, 9));
+
+    expect(s.currentStreak, 2);
+    expect(s.reviewedToday, 1);
+  });
+
+  test('a missed day breaks the streak', () {
+    final s = StudyStatsStore(box);
+    s.recordReview(now: DateTime(2026, 1, 1, 9));
+    s.recordReview(now: DateTime(2026, 1, 3, 9));
+
+    expect(s.currentStreak, 1);
+  });
+
+  test('learned words count toward today activity', () {
+    final s = StudyStatsStore(box);
+    s.recordLearned(3, now: DateTime(2026, 1, 1, 9));
+    s.recordReview(now: DateTime(2026, 1, 1, 10));
+
+    expect(s.learnedToday, 3);
+    expect(s.activitiesToday, 4);
+  });
+
+  test('state survives a restart', () {
+    final now = DateTime.now();
+    final s = StudyStatsStore(box);
+    s.recordReview(now: now);
+
+    final reloaded = StudyStatsStore(box);
+    expect(reloaded.currentStreak, 1);
+    expect(reloaded.totalReviews, 1);
+  });
+}

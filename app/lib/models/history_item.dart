@@ -76,8 +76,11 @@ class ChapterInfo {
   final double endSeconds;
 
   String get timeLabel {
-    final s = startSeconds.round();
-    return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+    final total = startSeconds.round();
+    final h = total ~/ 3600;
+    final m = ((total % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (total % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
   Map<String, dynamic> toJson() => {

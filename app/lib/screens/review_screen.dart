@@ -113,8 +113,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _queue = List<VocabularyCard>.from(_retryQueue);
       _retryQueue.clear();
       _index = 0;
-      _knownCount = 0;
-      _unknownCount = 0;
+      // Keep the session totals: the summary must still count the cards that
+      // were missed in the first round.
       _flipped = false;
       _done = false;
     });

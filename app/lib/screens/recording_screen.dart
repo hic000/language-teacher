@@ -307,7 +307,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                     child: Padding(
                       padding: const EdgeInsets.only(left: 3),
                       // Keep V… in sync with pubspec.yaml `version:` for releases.
-                      child: Text('EVERYVOICE · LINGUISTIC PRECISION ENGINE\nV1.0.0 (4)',
+                      child: Text('LANGUAGE TEACHER · SPEECHMATICS + GEMINI\nV0.1.0 (1)',
                           textAlign: TextAlign.center,
                           style: AppType.labelCaps(size: 9, color: AppColors.onSurface)
                               .copyWith(letterSpacing: 3, height: 1.8)),

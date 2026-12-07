@@ -305,7 +305,8 @@ String _speakerLabel(String? raw) {
 
 String _fmtTime(dynamic seconds) {
   final s = (seconds as num?)?.round() ?? 0;
-  final mm = (s ~/ 60).toString().padLeft(2, '0');
+  final h = s ~/ 3600;
+  final mm = ((s % 3600) ~/ 60).toString().padLeft(2, '0');
   final ss = (s % 60).toString().padLeft(2, '0');
-  return '$mm:$ss';
+  return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
 }
