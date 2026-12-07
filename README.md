@@ -56,6 +56,8 @@ Uygulama cihazda `.env` dosyası okumaz. Anahtarları iki yoldan verebilirsiniz:
 ### 3) Yerel Geliştirme (Opsiyonel / Local Development)
 
 > Yerel geliştirme için Flutter 3.44+ / Dart 3.12+ gerekir (bkz. `app/pubspec.lock`).
+> Windows'ta APK derlemesi için proje yolunda ASCII dışı karakter olmamalıdır (`flutter build apk` AOT adımı `Masaüstü` gibi yollarda başarısız olur) — ASCII bir junction/worktree kullanın.
+> On Windows, keep the project path ASCII-only for APK builds (the AOT step fails under paths like `Masaüstü`) — use an ASCII junction/worktree.
 
 ```bash
 cd app
