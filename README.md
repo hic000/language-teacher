@@ -8,7 +8,7 @@
 
 ## Mimari & Özellikler / Architecture & Features
 
-- **Speech-to-Text (STT):** Speechmatics Batch API (`app/lib/data/speechmatics_client.dart`)
+- **Speech-to-Text (STT):** Speechmatics Batch API (`app/lib/data/speechmatics_client.dart`) + Realtime WebSocket (`app/lib/data/realtime_stt_io.dart`) for live voice questions
 - **Translation & Teacher Engine:** Gemini API (`app/lib/data/gemini_translate_client.dart`, Faz 1'de structured JSON `teacher_service.dart` ile genişletilecek)
 - **Local Persistence:** Hive CE (`hive_ce` / `hive_ce_flutter`) + `flutter_secure_storage` ile API anahtarı saklama
 - **CI/CD (GitHub Actions):** Her `main` push/PR veya manuel tetiklemede `.github/workflows/build-apk.yml` üzerinden `flutter analyze`, `flutter test` ve release APK (`language-teacher.apk`) üretilir.

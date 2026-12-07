@@ -104,6 +104,7 @@ language-teacher/
 - [x] `lib/data/teacher_service.dart` (Gemini structured JSON)
 - [x] `lib/widgets/vocabulary_card_widget.dart`
 - [x] TTS playback (sistem TTS / Speechmatics TTS)
+- [x] Canlı sesli soru: Speechmatics Realtime WebSocket + kısmi (partial) transkript, kesintide Batch kayda geri dönüş
 
 ---
 

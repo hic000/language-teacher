@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,9 @@ import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
 import '../data/audio_file.dart';
+import '../data/api_keys.dart';
+import '../data/realtime_stt.dart';
+import '../data/tts_service.dart';
 import '../models/vocabulary_card.dart';
 import '../routes.dart';
 import '../state/settings_store.dart';
@@ -39,6 +43,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
   final _focusNode = FocusNode();
   final _recorder = AudioRecorder();
   final Set<String> _savedIds = {};
+  RealtimeStt? _realtime;
+  StreamSubscription<Uint8List>? _audioSub;
+  Completer<void>? _audioDone;
+  String _partial = '';
   bool _examplesExpanded = false;
   bool _recording = false;
   bool _startingMic = false;
@@ -48,6 +56,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
   void dispose() {
     _controller.dispose();
     _focusNode.dispose();
+    _audioSub?.cancel();
+    _realtime?.cancel();
     _recorder.dispose();
     super.dispose();
   }
@@ -77,19 +87,17 @@ class _TeacherScreenState extends State<TeacherScreen> {
         if (mounted) _snack('Sesli soru için mikrofon izni gerekli.');
         return;
       }
-      final dir = await getTemporaryDirectory();
-      final path =
-          '${dir.path}/teacher_q_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(
-        RecordConfig(
-          encoder: AudioEncoder.aacLc,
-          sampleRate: defaultTargetPlatform == TargetPlatform.iOS ? 48000 : 16000,
-          numChannels: 1,
-        ),
-        path: path,
-      );
-      _recordingPath = path;
-      if (mounted) setState(() => _recording = true);
+      // Don't let the teacher's own voice leak back into the mic.
+      await TtsService.instance.stop();
+
+      final live = await _startRealtime();
+      if (!live) await _startFileRecording();
+      if (mounted) {
+        setState(() {
+          _partial = '';
+          _recording = true;
+        });
+      }
     } catch (e) {
       if (mounted) _snack('Mikrofon başlatılamadı: $e');
     } finally {
@@ -97,8 +105,97 @@ class _TeacherScreenState extends State<TeacherScreen> {
     }
   }
 
+  /// Opens a live Speechmatics session. Returns false when the caller should
+  /// fall back to the batch (record-to-file) voice path.
+  Future<bool> _startRealtime() async {
+    final key = await ApiKeys().speechmatics();
+    if (key == null || key.isEmpty || !mounted) return false;
+    final state = context.read<TeacherState>();
+    final region = context.read<SettingsStore>().region;
+
+    final rt = RealtimeStt(
+      apiKey: key,
+      targetLanguage: state.targetLanguage,
+      motherLanguage: state.motherLanguage,
+      region: region,
+    );
+    try {
+      await rt.start();
+      final stream = await _recorder.startStream(
+        RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+      );
+      rt.partials.listen((text) {
+        if (mounted) setState(() => _partial = text);
+      });
+      final done = Completer<void>();
+      _audioDone = done;
+      _audioSub = stream.listen(
+        rt.sendAudio,
+        onDone: () {
+          if (!done.isCompleted) done.complete();
+        },
+      );
+      _realtime = rt;
+      return true;
+    } catch (_) {
+      await rt.cancel();
+      return false;
+    }
+  }
+
+  Future<void> _startFileRecording() async {
+    final dir = await getTemporaryDirectory();
+    final path =
+        '${dir.path}/teacher_q_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    await _recorder.start(
+      RecordConfig(
+        encoder: AudioEncoder.aacLc,
+        sampleRate: defaultTargetPlatform == TargetPlatform.iOS ? 48000 : 16000,
+        numChannels: 1,
+      ),
+      path: path,
+    );
+    _recordingPath = path;
+  }
+
   Future<void> _stopAndAsk(TeacherState state) async {
     setState(() => _recording = false);
+    final rt = _realtime;
+    if (rt != null) {
+      try {
+        await _recorder.stop();
+      } catch (_) {}
+      // Let the recorder's remaining chunks reach the socket before we end.
+      await _audioDone?.future
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      _audioDone = null;
+      await _audioSub?.cancel();
+      _audioSub = null;
+      _realtime = null;
+      String text;
+      try {
+        text = await rt.finish();
+      } catch (e) {
+        if (mounted) _snack('Ses çözümlenemedi: $e');
+        return;
+      }
+      if (mounted) setState(() => _partial = '');
+      final trimmed = text.trim();
+      if (trimmed.isEmpty) {
+        if (mounted) _snack('Konuşma algılanamadı. Tekrar deneyin.');
+        return;
+      }
+      if (!mounted) return;
+      await state.ask(trimmed);
+      return;
+    }
+
     String? path;
     try {
       path = await _recorder.stop();
@@ -511,7 +608,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
               minLines: 1,
               enabled: !busy && !_recording,
               decoration: InputDecoration(
-                hintText: _recording ? 'Dinleniyor… bitince mikrofona bas' : 'Sorunuzu yazın…',
+                hintText: _recording
+                    ? (_partial.isEmpty
+                        ? 'Dinleniyor… bitince mikrofona bas'
+                        : _partial)
+                    : 'Sorunuzu yazın…',
                 filled: true,
                 fillColor: AppColors.surfaceVariant,
                 contentPadding:
