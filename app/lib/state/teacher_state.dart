@@ -76,6 +76,11 @@ class TeacherState extends ChangeNotifier {
 
   int _sessionCounter = 0;
 
+  /// Recent exchanges replayed to Gemini so follow-up questions keep context.
+  /// Capped: each turn costs tokens on every later request.
+  static const _maxContextTurns = 4;
+  final List<TeacherTurn> _context = [];
+
   /// Save Gemini API key directly from an inline prompt.
   Future<void> saveGeminiKey(String key) async {
     await _apiKeys.setGemini(key);
@@ -194,9 +199,11 @@ class TeacherState extends ChangeNotifier {
         motherLanguage: motherLanguage,
         sessionId: sessionId,
         imageBytes: imageBytes,
+        history: List.of(_context),
       );
       response = result;
       status = TeacherStatus.success;
+      _remember(trimmed, result);
       _recordHistory(trimmed, result);
     } on TeacherException catch (e) {
       status = TeacherStatus.error;
@@ -208,6 +215,19 @@ class TeacherState extends ChangeNotifier {
       service.dispose();
       notifyListeners();
     }
+  }
+
+  /// Keeps a compact copy of the lesson for the next follow-up question.
+  void _remember(String question, TeacherResponse result) {
+    final answer = result.targetLanguageResponse.trim();
+    final note = result.explanation.trim();
+    final text = note.isEmpty ? answer : '$answer\n(Not: $note)';
+    if (text.isEmpty) return;
+    _context.add(TeacherTurn(
+      question: question,
+      answer: text.length > 600 ? '${text.substring(0, 600)}…' : text,
+    ));
+    if (_context.length > _maxContextTurns) _context.removeAt(0);
   }
 
   /// Writes the finished Q&A into History so it can be re-read or shared.
@@ -264,12 +284,14 @@ class TeacherState extends ChangeNotifier {
   }
 
   void setTargetLanguage(String code) {
+    if (code != targetLanguage) _context.clear();
     targetLanguage = code;
     _settingsStore?.setTeacherTargetLanguage(code);
     notifyListeners();
   }
 
   void setMotherLanguage(String code) {
+    if (code != motherLanguage) _context.clear();
     motherLanguage = code;
     _settingsStore?.setTeacherMotherLanguage(code);
     notifyListeners();

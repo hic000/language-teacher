@@ -6,6 +6,14 @@ import 'package:http/http.dart' as http;
 import '../models/gemini_models.dart';
 import '../models/teacher_response.dart';
 
+/// One earlier exchange sent back to Gemini so follow-up questions keep their
+/// context ("peki bunu daha kibar nasıl derim?").
+class TeacherTurn {
+  const TeacherTurn({required this.question, required this.answer});
+  final String question;
+  final String answer;
+}
+
 /// Calls the Gemini API and returns a [TeacherResponse] with:
 ///   - Translation of the question
 ///   - Explanation in the user's mother tongue
@@ -36,6 +44,8 @@ class TeacherService {
   /// [motherLanguage] — ISO 639-1 code for the user's native language (e.g. 'tr').
   /// [sessionId]      — unique ID for the current session (used as card ID prefix).
   /// [imageBytes]     — optional photo (JPEG by default) for vision questions.
+  /// [history]        — earlier exchanges, replayed as user/model turns so a
+  ///                    follow-up question keeps its context.
   Future<TeacherResponse> ask({
     required String question,
     required String targetLanguage,
@@ -43,6 +53,7 @@ class TeacherService {
     required String sessionId,
     Uint8List? imageBytes,
     String imageMimeType = 'image/jpeg',
+    List<TeacherTurn> history = const [],
   }) async {
     final prompt = _buildPrompt(
       question: question,
@@ -54,6 +65,20 @@ class TeacherService {
     final uri = Uri.parse('$_endpoint/$model:generateContent');
     final requestBody = jsonEncode({
       'contents': [
+        for (final turn in history) ...[
+          {
+            'role': 'user',
+            'parts': [
+              {'text': turn.question}
+            ],
+          },
+          {
+            'role': 'model',
+            'parts': [
+              {'text': turn.answer}
+            ],
+          },
+        ],
         {
           'role': 'user',
           'parts': [

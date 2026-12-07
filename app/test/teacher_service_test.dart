@@ -106,6 +106,58 @@ void main() {
       service.dispose();
     });
 
+    test('replays earlier turns as user/model contents', () async {
+      late Map<String, dynamic> requestBody;
+      final mockClient = MockClient((req) async {
+        requestBody = jsonDecode(req.body) as Map<String, dynamic>;
+        final payload = {
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {
+                    'text': jsonEncode({
+                      'target_language': 'en',
+                      'translation_of_question': 'How do I say it politely?',
+                      'explanation': 'Kibarca: "Could I..."',
+                      'target_language_response': 'Could I have a coffee, please?',
+                      'vocabulary': <Map<String, dynamic>>[],
+                      'examples': <String>[],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        };
+        return http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
+      });
+
+      final service = TeacherService(apiKey: 'k', httpClient: mockClient);
+      await service.ask(
+        question: 'Daha kibarca nasıl derim?',
+        targetLanguage: 'en',
+        motherLanguage: 'tr',
+        sessionId: 's7',
+        history: const [
+          TeacherTurn(
+            question: 'How do I order coffee?',
+            answer: 'Could I have a coffee?\n(Not: kibarca)',
+          ),
+        ],
+      );
+
+      final contents = requestBody['contents'] as List;
+      expect(contents, hasLength(3)); // 2 history turns + the new question
+      expect(contents[0]['role'], 'user');
+      expect(contents[0]['parts'][0]['text'], 'How do I order coffee?');
+      expect(contents[1]['role'], 'model');
+      expect(contents[1]['parts'][0]['text'], contains('Could I have a coffee?'));
+      expect(contents[2]['role'], 'user');
+      expect(contents[2]['parts'][0]['text'], contains('Daha kibarca'));
+      service.dispose();
+    });
+
     test('maps network failures to a friendly TeacherException', () async {
       final mockClient = MockClient((_) async {
         throw http.ClientException('Failed host lookup');
