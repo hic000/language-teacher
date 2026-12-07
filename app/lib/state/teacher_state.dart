@@ -252,14 +252,14 @@ class TeacherState extends ChangeNotifier {
     if (response == null) return;
     final newCards =
         response!.vocabulary.where((c) => !_vocabStore.contains(c.id)).toList();
-    _vocabStore.upsertAll(response!.vocabulary);
+    _vocabStore.upsertAll(response!.vocabulary, keepProgress: true);
     _statsStore?.recordLearned(newCards.length);
   }
 
   /// Persist a single card.
   void saveCard(VocabularyCard card) {
     final isNew = !_vocabStore.contains(card.id);
-    _vocabStore.upsert(card);
+    _vocabStore.upsert(card, keepProgress: true);
     if (isNew) _statsStore?.recordLearned(1);
   }
 

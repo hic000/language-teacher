@@ -57,23 +57,26 @@ class VocabularyStore extends ChangeNotifier {
       ..['nextReview'] = srs.nextReview.toIso8601String();
   }
 
-  void _write(VocabularyCard card) {
-    final existing = _decode(_box.get(card.id));
+  void _write(VocabularyCard card, {bool keepProgress = false}) {
+    final existing = keepProgress ? _decode(_box.get(card.id)) : null;
     _box.put(
       card.id,
       jsonEncode(existing == null ? card.toMap() : _merged(existing, card)),
     );
   }
 
-  void upsert(VocabularyCard card) {
-    _write(card);
+  /// Writes [card]. With [keepProgress] the stored SRS state wins over the
+  /// card's own (lesson re-saves must never reset mastery); a review answer
+  /// passes false so "Bilmiyorum" can actually reset it.
+  void upsert(VocabularyCard card, {bool keepProgress = false}) {
+    _write(card, keepProgress: keepProgress);
     notifyListeners();
   }
 
-  void upsertAll(List<VocabularyCard> cards) {
+  void upsertAll(List<VocabularyCard> cards, {bool keepProgress = false}) {
     if (cards.isEmpty) return;
     for (final c in cards) {
-      _write(c);
+      _write(c, keepProgress: keepProgress);
     }
     notifyListeners();
   }

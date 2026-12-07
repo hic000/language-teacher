@@ -51,10 +51,21 @@ void main() {
   test('re-saving a word updates one card and keeps SRS progress', () {
     final store = VocabularyStore(box);
     store.upsert(_card('apple', mastery: 4));
-    store.upsert(_card('Apple', mastery: 0)); // same word, different case
+    store.upsert(_card('Apple', mastery: 0), keepProgress: true); // same word
 
     expect(store.totalCount, 1);
     expect(store.all.single.mastery, 4);
+  });
+
+  test('a review answer overwrites progress (unknown resets it)', () {
+    final store = VocabularyStore(box);
+    final card = _card('apple', mastery: 4);
+    store.upsert(card);
+
+    card.markUnknown();
+    store.upsert(card);
+
+    expect(store.all.single.mastery, 0);
   });
 
   test('the same word in another target language stays a separate card', () {
@@ -77,5 +88,41 @@ void main() {
     expect(store.totalCount, 1);
     expect(store.all.single.id, 'en_apple');
     expect(store.all.single.mastery, 5);
+  });
+
+  test('dueNow lists due, unmastered cards oldest first', () {
+    final store = VocabularyStore(box);
+    final soon = _card('soon')
+      ..nextReview = DateTime.now().add(const Duration(minutes: 1));
+    final overdue = _card('overdue')
+      ..nextReview = DateTime.now().subtract(const Duration(hours: 2));
+    final later = _card('later')
+      ..nextReview = DateTime.now().subtract(const Duration(minutes: 30));
+    final mastered = _card('mastered', mastery: 5)
+      ..nextReview = DateTime.now().subtract(const Duration(days: 1));
+    store.upsertAll([soon, overdue, later, mastered]);
+
+    expect(store.dueNow.map((c) => c.word), ['overdue', 'later']);
+    expect(store.mastered.map((c) => c.word), ['mastered']);
+    expect(store.dueCount, 2);
+  });
+
+  test('delete removes the card from the bank', () {
+    final store = VocabularyStore(box);
+    final card = _card('apple');
+    store.upsert(card);
+    expect(store.contains(card.id), true);
+
+    store.delete(card.id);
+
+    expect(store.contains(card.id), false);
+    expect(store.all, isEmpty);
+  });
+
+  test('a corrupt entry is skipped instead of crashing', () async {
+    await box.put('broken', '{not json');
+    final store = VocabularyStore(box);
+
+    expect(store.all, isEmpty);
   });
 }
