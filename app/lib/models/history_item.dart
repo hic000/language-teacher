@@ -278,7 +278,7 @@ class HistoryItem {
 
   List<String> get metaParts => [
         displayLabel,
-        if (duration != null) duration!,
+        ?duration,
         // Old items persisted the lowercase display name — normalize.
         model == 'melia-1' ? 'Melia-1' : model,
         if (isConversation && turns != null) '$turns turns',

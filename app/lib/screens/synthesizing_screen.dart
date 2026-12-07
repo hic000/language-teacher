@@ -220,7 +220,7 @@ class _SynthesizingScreenState extends State<SynthesizingScreen>
           child: Center(
             child: AnimatedBuilder(
               animation: _breath,
-              builder: (_, __) => Container(
+              builder: (_, _) => Container(
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
@@ -262,7 +262,7 @@ class _SynthesizingScreenState extends State<SynthesizingScreen>
                           size: 16,
                           weight: state == _StepState.active ? FontWeight.w700 : FontWeight.w500)),
                 ),
-                if (subtitle != null) subtitle,
+                ?subtitle,
               ],
             ),
           ),

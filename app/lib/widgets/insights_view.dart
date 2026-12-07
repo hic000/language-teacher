@@ -74,7 +74,7 @@ class _InsightsViewState extends State<InsightsView>
                   .copyWith(letterSpacing: 1.2)),
         ),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          if (extraAction != null) extraAction,
+          ?extraAction,
           btn(Symbols.content_copy, 'Copy', AppColors.primary, onCopy),
         ]),
       ],
@@ -90,15 +90,15 @@ class _InsightsViewState extends State<InsightsView>
     final tp = widget.player!;
     return ValueListenableBuilder<bool>(
       valueListenable: tp.isPlaying,
-      builder: (_, playing, __) => ValueListenableBuilder<int>(
+      builder: (_, playing, _) => ValueListenableBuilder<int>(
         valueListenable: tp.positionMs,
-        builder: (_, posMs, __) {
+        builder: (_, posMs, _) {
           final playingThis = playing &&
               posMs >= (chapter.startSeconds * 1000).round() &&
               posMs < (chapter.endSeconds * 1000).round();
           return AnimatedBuilder(
             animation: _pulse,
-            builder: (_, __) {
+            builder: (_, _) {
               // Pulse only while inviting play; the stop state sits still.
               final t = playingThis ? 0.0 : Curves.easeInOut.transform(_pulse.value);
               return GestureDetector(

@@ -29,7 +29,7 @@ Widget highlightedPartText(
   );
   return ValueListenableBuilder<ActiveWord?>(
     valueListenable: activeWord,
-    builder: (_, active, __) {
+    builder: (_, active, _) {
       final wordIdx =
           (active != null && active.seg == seg && active.part == partIndex) ? active.word : -1;
       if (wordIdx < 0) return Text(part.text, style: style);

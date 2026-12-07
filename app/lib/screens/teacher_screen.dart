@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -805,7 +804,7 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 6),
               Text(title, style: AppType.labelLarge(color: AppColors.primary)),
               const Spacer(),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 10),

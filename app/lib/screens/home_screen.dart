@@ -124,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen>
             children: [
               AnimatedBuilder(
                 animation: _ripple,
-                builder: (_, __) => Stack(
+                builder: (_, _) => Stack(
                   alignment: Alignment.center,
                   children: [
                     _ring(1.0, 0.0),

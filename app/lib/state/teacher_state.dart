@@ -42,15 +42,12 @@ final teacherLanguages = ([...LangCatalog.all]
 ///   4. Forward new vocabulary cards to [VocabularyStore] and update [StudyStatsStore].
 class TeacherState extends ChangeNotifier {
   TeacherState({
-    required ApiKeys apiKeys,
+    required this._apiKeys,
     required VocabularyStore vocabularyStore,
-    StudyStatsStore? statsStore,
-    HistoryStore? historyStore,
+    this._statsStore,
+    this._historyStore,
     SettingsStore? settingsStore,
-  })  : _apiKeys = apiKeys,
-        _vocabStore = vocabularyStore,
-        _statsStore = statsStore,
-        _historyStore = historyStore,
+  })  : _vocabStore = vocabularyStore,
         _settingsStore = settingsStore {
     final s = settingsStore;
     if (s != null) {

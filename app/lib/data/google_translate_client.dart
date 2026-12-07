@@ -35,7 +35,7 @@ class GoogleTranslateClient implements TranslateClient {
         body: jsonEncode({
           'q': batch,
           'target': target,
-          if (source != null) 'source': source,
+          'source': ?source,
           'format': format,
         }),
       );

@@ -361,7 +361,7 @@ class _SpeakerEnrollmentScreenState extends State<SpeakerEnrollmentScreen>
     final canStop = recording && _elapsed >= _minSeconds;
     return AnimatedBuilder(
       animation: _pulse,
-      builder: (_, __) {
+      builder: (_, _) {
         final t = recording ? 0.0 : Curves.easeInOut.transform(_pulse.value);
         return GestureDetector(
           onTap: _stage == 'idle' || _stage == 'error'

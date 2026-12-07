@@ -237,7 +237,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                   const SizedBox(height: 48),
                   AnimatedBuilder(
                     animation: _pulse,
-                    builder: (_, __) {
+                    builder: (_, _) {
                       final t = _recording ? 0.0 : Curves.easeInOut.transform(_pulse.value);
                       return GestureDetector(
                         onTap: _toggle,

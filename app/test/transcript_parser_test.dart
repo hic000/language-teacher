@@ -9,7 +9,7 @@ Map<String, dynamic> _word(String c, double t, String lang, String? spk) => {
       'start_time': t,
       'end_time': t + 0.3,
       'alternatives': [
-        {'content': c, 'language': lang, if (spk != null) 'speaker': spk}
+        {'content': c, 'language': lang, 'speaker': ?spk}
       ],
     };
 
