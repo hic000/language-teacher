@@ -54,12 +54,25 @@ void main() {
   });
 
   test('learned words count toward today activity', () {
+    final day = DateTime(2026, 1, 1);
     final s = StudyStatsStore(box);
-    s.recordLearned(3, now: DateTime(2026, 1, 1, 9));
-    s.recordReview(now: DateTime(2026, 1, 1, 10));
+    s.recordLearned(3, now: day.add(const Duration(hours: 9)));
+    s.recordReview(now: day.add(const Duration(hours: 10)));
 
     expect(s.learnedToday, 3);
-    expect(s.activitiesToday, 4);
+    expect(s.activitiesOn(day), 4);
+  });
+
+  test('daily activity reads as 0 after midnight until the next activity', () {
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final s = StudyStatsStore(box);
+    s.recordReview(now: yesterday);
+
+    // Stored counters still belong to yesterday...
+    expect(s.reviewedToday, 1);
+    // ...but today starts at zero, and yesterday's total is still readable.
+    expect(s.activitiesToday, 0);
+    expect(s.activitiesOn(yesterday), 1);
   });
 
   test('state survives a restart', () {

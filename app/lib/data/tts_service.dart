@@ -14,22 +14,67 @@ class TtsService {
   /// True while speech is in progress (drives the speak/stop button state).
   final ValueNotifier<bool> speaking = ValueNotifier<bool>(false);
 
-  /// BCP-47 locale for the short language codes used across the app.
+  /// BCP-47 locale for the short language codes used across the app. Covers
+  /// every language in the app's language catalog; unknown codes fall back to
+  /// the code itself.
   static String localeFor(String code) {
     const locales = {
-      'en': 'en-US',
-      'tr': 'tr-TR',
+      'ar': 'ar-SA',
+      'ba': 'ba-RU',
+      'be': 'be-BY',
+      'bg': 'bg-BG',
+      'bn': 'bn-BD',
+      'ca': 'ca-ES',
+      'cmn': 'zh-CN', // Speechmatics' ISO 639-3 code for Mandarin
+      'cs': 'cs-CZ',
+      'cy': 'cy-GB',
+      'da': 'da-DK',
       'de': 'de-DE',
+      'el': 'el-GR',
+      'en': 'en-US',
+      'eo': 'eo', // Esperanto has no country
       'es': 'es-ES',
+      'et': 'et-EE',
+      'eu': 'eu-ES',
+      'fa': 'fa-IR',
+      'fi': 'fi-FI',
       'fr': 'fr-FR',
+      'ga': 'ga-IE',
+      'gl': 'gl-ES',
+      'he': 'he-IL',
+      'hi': 'hi-IN',
+      'hr': 'hr-HR',
+      'hu': 'hu-HU',
+      'ia': 'ia', // Interlingua has no country
+      'id': 'id-ID',
       'it': 'it-IT',
       'ja': 'ja-JP',
-      'ar': 'ar-SA',
+      'ko': 'ko-KR',
+      'lt': 'lt-LT',
+      'lv': 'lv-LV',
+      'mn': 'mn-MN',
+      'mr': 'mr-IN',
+      'ms': 'ms-MY',
+      'mt': 'mt-MT',
+      'nl': 'nl-NL',
+      'no': 'nb-NO',
+      'pl': 'pl-PL',
+      'pt': 'pt-BR',
+      'ro': 'ro-RO',
       'ru': 'ru-RU',
-      // Speechmatics uses ISO 639-3 codes for the Chinese variants; TTS
-      // engines know them by their BCP-47 Chinese locale names instead.
-      'cmn': 'zh-CN',
-      'yue': 'zh-HK',
+      'sk': 'sk-SK',
+      'sl': 'sl-SI',
+      'sv': 'sv-SE',
+      'sw': 'sw-KE',
+      'ta': 'ta-IN',
+      'th': 'th-TH',
+      'tl': 'fil-PH',
+      'tr': 'tr-TR',
+      'ug': 'ug-CN',
+      'uk': 'uk-UA',
+      'ur': 'ur-PK',
+      'vi': 'vi-VN',
+      'yue': 'zh-HK', // Cantonese
     };
     return locales[code.toLowerCase()] ?? code.toLowerCase();
   }

@@ -19,8 +19,14 @@ class StudyStatsStore extends ChangeNotifier {
   int learnedToday = 0;
   int totalReviews = 0;
 
-  /// Reviews + newly learned words done today (drives the daily goal).
-  int get activitiesToday => reviewedToday + learnedToday;
+  /// Reviews + newly learned words done on [day] (drives the daily goal).
+  /// The stored counters always belong to [lastStudyDay], so after midnight
+  /// they must read as 0 for the new day until the next activity rolls them.
+  int activitiesOn(DateTime day) => lastStudyDay == _dayKey(day)
+      ? reviewedToday + learnedToday
+      : 0;
+
+  int get activitiesToday => activitiesOn(DateTime.now());
 
   void _load() {
     final raw = _box.get(_key);

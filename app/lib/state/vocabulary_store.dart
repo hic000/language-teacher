@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,10 @@ import '../models/vocabulary_card.dart';
 /// asking about the same word twice updates one SRS card instead of creating
 /// duplicates. Entries saved under older session-scoped ids are merged into
 /// the canonical key on startup.
+///
+/// The decoded list is cached and dropped on every write: the bank is read
+/// many times per frame (filters, counts, badges) but JSON decoding all of it
+/// each time is wasted work.
 class VocabularyStore extends ChangeNotifier {
   VocabularyStore(this._box) {
     _migrateLegacyIds();
@@ -19,6 +24,7 @@ class VocabularyStore extends ChangeNotifier {
 
   static const boxName = 'vocabulary';
   final Box _box;
+  List<VocabularyCard>? _cache;
 
   static VocabularyCard? _decode(dynamic raw) {
     if (raw is! String) return null;
@@ -29,11 +35,14 @@ class VocabularyStore extends ChangeNotifier {
     }
   }
 
-  List<VocabularyCard> get all => _box.values
+  List<VocabularyCard> _readAll() => _box.values
       .map(_decode)
       .whereType<VocabularyCard>()
       .toList()
     ..sort((a, b) => b.lastSeen.compareTo(a.lastSeen));
+
+  List<VocabularyCard> get all =>
+      UnmodifiableListView(_cache ??= _readAll());
 
   List<VocabularyCard> get dueNow =>
       all.where((c) => c.isDue && !c.isMastered).toList()
@@ -63,6 +72,7 @@ class VocabularyStore extends ChangeNotifier {
       card.id,
       jsonEncode(existing == null ? card.toMap() : _merged(existing, card)),
     );
+    _cache = null;
   }
 
   /// Writes [card]. With [keepProgress] the stored SRS state wins over the
@@ -99,11 +109,13 @@ class VocabularyStore extends ChangeNotifier {
 
   void delete(String id) {
     _box.delete(id);
+    _cache = null;
     notifyListeners();
   }
 
   void clear() {
     _box.clear();
+    _cache = null;
     notifyListeners();
   }
 
