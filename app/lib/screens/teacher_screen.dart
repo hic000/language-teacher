@@ -257,6 +257,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
         extendBodyBehindAppBar: true,
         appBar: BrandTopBar(
           trailing: [
+            if (state.hasContext)
+              IconButton(
+                onPressed: state.newChat,
+                tooltip: 'Yeni sohbet',
+                icon: const Icon(Symbols.add_comment, color: AppColors.onSurface),
+              ),
             Consumer<VocabularyStore>(
               builder: (context, store, _) => IconButton(
                 onPressed: () => Navigator.of(context).pushNamed(Routes.vocab),

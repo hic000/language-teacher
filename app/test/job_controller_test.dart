@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -12,40 +11,7 @@ import 'package:language_teacher/models/job_config.dart';
 import 'package:language_teacher/state/history_store.dart';
 import 'package:language_teacher/state/job_controller.dart';
 
-/// In-memory stand-in for the platform keystore.
-class _MemoryStorage extends Fake implements FlutterSecureStorage {
-  final Map<String, String> values = {};
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async =>
-      values[key];
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (value == null) {
-      values.remove(key);
-    } else {
-      values[key] = value;
-    }
-  }
-}
+import 'support/memory_storage.dart';
 
 void main() {
   late Directory dir;
@@ -70,7 +36,7 @@ void main() {
   });
 
   JobController controllerWith(http.Client client) {
-    final keys = ApiKeys(_MemoryStorage()..values['sm_api_key'] = 'sm-key');
+    final keys = ApiKeys(MemoryStorage()..values['sm_api_key'] = 'sm-key');
     return JobController(
       apiKeys: keys,
       history: HistoryStore(historyBox),
@@ -161,7 +127,7 @@ void main() {
       return http.Response('{}', 200);
     });
     final controller = JobController(
-      apiKeys: ApiKeys(_MemoryStorage()),
+      apiKeys: ApiKeys(MemoryStorage()),
       history: HistoryStore(historyBox),
       clientFactory: (key, region) =>
           SpeechmaticsClient(apiKey: key, region: region, client: client),

@@ -47,6 +47,7 @@ class TeacherState extends ChangeNotifier {
     this._statsStore,
     this._historyStore,
     SettingsStore? settingsStore,
+    this.serviceFactory,
   })  : _vocabStore = vocabularyStore,
         _settingsStore = settingsStore {
     final s = settingsStore;
@@ -61,6 +62,10 @@ class TeacherState extends ChangeNotifier {
   final StudyStatsStore? _statsStore;
   final HistoryStore? _historyStore;
   final SettingsStore? _settingsStore;
+
+  /// Builds the Gemini service for a question. Tests inject a mocked one;
+  /// production uses the real HTTP service.
+  final TeacherService Function(String apiKey, String model)? serviceFactory;
 
   // ---- public state ----
   TeacherStatus status = TeacherStatus.idle;
@@ -188,10 +193,14 @@ class TeacherState extends ChangeNotifier {
     final sessionId =
         'session_${DateTime.now().millisecondsSinceEpoch}_${_sessionCounter++}';
 
-    final service = TeacherService(
-      apiKey: key,
-      model: _settingsStore?.geminiModel ?? defaultGeminiModel,
-    );
+    final service = serviceFactory?.call(
+          key,
+          _settingsStore?.geminiModel ?? defaultGeminiModel,
+        ) ??
+        TeacherService(
+          apiKey: key,
+          model: _settingsStore?.geminiModel ?? defaultGeminiModel,
+        );
     try {
       final result = await service.ask(
         question: trimmed,
@@ -281,6 +290,14 @@ class TeacherState extends ChangeNotifier {
     final isNew = !_vocabStore.contains(card.id);
     _vocabStore.upsert(card, keepProgress: true);
     if (isNew) _statsStore?.recordLearned(1);
+  }
+
+  bool get hasContext => _context.isNotEmpty;
+
+  /// Starts a fresh conversation: the next question is answered standalone.
+  void newChat() {
+    _context.clear();
+    reset();
   }
 
   void setTargetLanguage(String code) {

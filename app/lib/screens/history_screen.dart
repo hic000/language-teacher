@@ -184,7 +184,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
       HistoryType.teacher => 'teacher',
       HistoryType.batch => 'recording',
     };
-    return [i.title, typeLabel, ...i.languages].any((v) => v.toLowerCase().contains(q));
+    // Search what the user sees, not just the title: transcript words,
+    // translation, summary and conversation turns all count.
+    final haystack = <String>[
+      i.title,
+      typeLabel,
+      ...i.languages,
+      i.translationText ?? '',
+      i.summaryText ?? '',
+      ...?i.conversation?.map((t) => t.text),
+      ...?i.segments?.expand((s) => s.parts).map((p) => p.text),
+    ];
+    return haystack.any((v) => v.toLowerCase().contains(q));
   }
 
   @override
