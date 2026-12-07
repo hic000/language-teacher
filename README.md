@@ -55,6 +55,8 @@ Uygulama cihazda `.env` dosyası okumaz. Anahtarları iki yoldan verebilirsiniz:
 
 ### 3) Yerel Geliştirme (Opsiyonel / Local Development)
 
+> Yerel geliştirme için Flutter 3.44+ / Dart 3.12+ gerekir (bkz. `app/pubspec.lock`).
+
 ```bash
 cd app
 flutter pub get

@@ -154,7 +154,7 @@ language-teacher/
 
 ## 11. AÇIK KARARLAR
 
-1. **Hedef / ana dil çifti:** Varsayılan öğrenilecek dil ve ana dil (ör. Türkçe → İngilizce veya çoklu seçim)
+1. **Hedef / ana dil çifti:** ✅ Teacher ekranından 56 dil arasından seçilir ve cihazda kalıcı saklanır (varsayılan Türkçe → İngilizce)
 2. **iOS desteği:** v1 Android-only (önerilen)
 3. **Offline kapsamı:** v1 cloud-first + Hive cache, offline SRS
 4. **On-device ML Kit ASR:** v1 sonrası (Faz 6)
