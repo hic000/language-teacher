@@ -9,8 +9,10 @@ import 'package:record/record.dart';
 
 import '../data/audio_file.dart';
 import '../data/api_keys.dart';
+import '../data/pronunciation.dart';
 import '../data/realtime_stt.dart';
 import '../data/tts_service.dart';
+import '../models/teacher_response.dart';
 import '../models/vocabulary_card.dart';
 import '../routes.dart';
 import '../state/settings_store.dart';
@@ -49,6 +51,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   bool _examplesExpanded = false;
   bool _recording = false;
   bool _startingMic = false;
+  bool _pronouncing = false;
   String? _recordingPath;
 
   @override
@@ -244,6 +247,151 @@ class _TeacherScreenState extends State<TeacherScreen> {
       question.isEmpty ? 'Fotoğraftaki nesne nedir?' : question,
       imageBytes: bytes,
     );
+  }
+
+  // ---- Pronunciation check ----
+
+  Future<void> _startPronounce() async {
+    final ok = await _recorder.hasPermission();
+    if (!ok) {
+      if (mounted) _snack('Mikrofon izni gerekli.');
+      return;
+    }
+    await TtsService.instance.stop();
+    try {
+      await _startFileRecording();
+    } catch (e) {
+      if (mounted) _snack('Mikrofon başlatılamadı: $e');
+      return;
+    }
+    if (mounted) setState(() => _pronouncing = true);
+  }
+
+  Future<void> _stopPronounce(TeacherState state, TeacherResponse resp) async {
+    setState(() => _pronouncing = false);
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (_) {}
+    path ??= _recordingPath;
+    if (path == null) {
+      if (mounted) _snack('Ses kaydı alınamadı.');
+      return;
+    }
+
+    List<int> bytes;
+    try {
+      bytes = await readAudioBytes(path);
+    } catch (e) {
+      if (mounted) _snack('Ses dosyası okunamadı: $e');
+      return;
+    }
+    unawaited(deleteAudioFile(path));
+    if (bytes.length < 4000) {
+      if (mounted) _snack('Ses kaydı çok kısa. Cümleyi okuyup tekrar deneyin.');
+      return;
+    }
+    if (!mounted) return;
+
+    final result = await state.checkPronunciation(
+      expected: resp.targetLanguageResponse,
+      audioBytes: bytes,
+      filename: 'pronounce.m4a',
+      region: context.read<SettingsStore>().region,
+    );
+    if (result == null || !mounted) return;
+    await _showPronounceSheet(state, resp, result);
+  }
+
+  Future<void> _showPronounceSheet(
+    TeacherState state,
+    TeacherResponse resp,
+    PronunciationResult result,
+  ) async {
+    final askHint = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Telaffuz kontrolü', style: AppType.headline(size: 18)),
+              const SizedBox(height: 6),
+              Text(
+                  '%${(result.score * 100).round()} eşleşme · '
+                  '${result.matched}/${result.total} kelime',
+                  style: AppType.body(size: 13, color: AppColors.onSurfaceVariant)),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final w in result.words)
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (w.ok ? AppColors.primary : AppColors.error)
+                            .withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(w.expected,
+                            style: AppType.body(
+                                size: 13,
+                                weight: FontWeight.w600,
+                                color: w.ok ? AppColors.primary : AppColors.error)),
+                        if (!w.ok) ...[
+                          const SizedBox(width: 4),
+                          Text(w.heard == null ? '∅' : '„${w.heard}”',
+                              style: AppType.body(
+                                  size: 12, color: AppColors.error)),
+                        ],
+                      ]),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Kapat'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    icon: const Icon(Symbols.tips_and_updates, size: 18),
+                    label: const Text('İpucu al'),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (askHint == true) {
+      await state.ask(_pronounceFeedbackQuestion(resp, result));
+    }
+  }
+
+  String _pronounceFeedbackQuestion(
+      TeacherResponse resp, PronunciationResult result) {
+    return 'Telaffuz kontrolü: Şu cümleyi yüksek sesle okumaya çalıştım: '
+        '"${resp.targetLanguageResponse}". Konuşma tanıma şunu duydu: '
+        '"${result.heardText}". Hatalı kelimeler: '
+        '${result.misses.isEmpty ? 'yok' : result.misses}. '
+        'Bana kısa bir telaffuz geri bildirimi ver: hangi sesleri düzeltmeliyim, nasıl? '
+        'Doğru cümleyi yavaşça tekrar et.';
   }
 
   void _snack(String msg) {
@@ -517,9 +665,30 @@ class _TeacherScreenState extends State<TeacherScreen> {
         _SectionCard(
           icon: Symbols.record_voice_over,
           title: 'Cevap (${state.targetLanguage.toUpperCase()})',
-          trailing: SpeakButton(
-            text: resp.targetLanguageResponse,
-            language: state.targetLanguage,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SpeakButton(
+                text: resp.targetLanguageResponse,
+                language: state.targetLanguage,
+              ),
+              IconButton(
+                onPressed: () => _pronouncing
+                    ? _stopPronounce(state, resp)
+                    : _startPronounce(),
+                tooltip: _pronouncing
+                    ? 'Kaydı bitir'
+                    : 'Telaffuzumu kontrol et',
+                icon: Icon(
+                  _pronouncing ? Symbols.stop_circle : Symbols.mic,
+                  color: _pronouncing ? AppColors.recordActive : AppColors.primary,
+                  size: 18,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
           child: Text(
             resp.targetLanguageResponse,
@@ -586,7 +755,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
   // ---- Input bar ----
   Widget _buildInputBar(BuildContext context, TeacherState state) {
     final busy = state.status == TeacherStatus.loading ||
-        state.status == TeacherStatus.transcribing;
+        state.status == TeacherStatus.transcribing ||
+        _pronouncing;
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,

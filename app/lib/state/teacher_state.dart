@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/api_keys.dart';
 import '../data/config_mapper.dart';
 import '../data/dto/job_status.dart';
+import '../data/pronunciation.dart';
 import '../data/speechmatics_client.dart';
 import '../data/teacher_service.dart';
 import '../data/transcript_parser.dart';
@@ -93,19 +94,17 @@ class TeacherState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Transcribe a recorded voice question with Speechmatics Batch, then ask Teacher.
-  Future<void> askFromAudio({
+  /// Transcribes a voice clip with Speechmatics Batch (omni, hints from the
+  /// current language pair). Sets the error state and returns null on failure.
+  Future<String?> _transcribe({
     required List<int> audioBytes,
     required String filename,
     String region = 'eu1',
   }) async {
-    if (audioBytes.isEmpty) return;
-
     status = TeacherStatus.transcribing;
     errorMessage = '';
     missingGeminiKey = false;
     missingSpeechmaticsKey = false;
-    response = null;
     notifyListeners();
 
     final smKey = await _apiKeys.speechmatics();
@@ -115,7 +114,7 @@ class TeacherState extends ChangeNotifier {
       errorMessage =
           'Sesli soru için Speechmatics API anahtarı gerekiyor. Ayarlar → API Erişimi bölümünden ekleyin veya sorunuzu yazarak gönderin.';
       notifyListeners();
-      return;
+      return null;
     }
 
     final sm = SpeechmaticsClient(apiKey: smKey, region: region);
@@ -150,20 +149,57 @@ class TeacherState extends ChangeNotifier {
         status = TeacherStatus.error;
         errorMessage = 'Ses kaydında konuşma algılanamadı. Tekrar deneyin.';
         notifyListeners();
-        return;
+        return null;
       }
-      await ask(text);
+      return text;
     } on SpeechmaticsException catch (e) {
       status = TeacherStatus.error;
       errorMessage = 'Ses çözümleme hatası: ${e.message}';
       notifyListeners();
+      return null;
     } catch (e) {
       status = TeacherStatus.error;
       errorMessage = 'Beklenmeyen ses hatası: $e';
       notifyListeners();
+      return null;
     } finally {
       sm.dispose();
     }
+  }
+
+  /// Transcribe a recorded voice question, then ask the Teacher.
+  Future<void> askFromAudio({
+    required List<int> audioBytes,
+    required String filename,
+    String region = 'eu1',
+  }) async {
+    if (audioBytes.isEmpty) return;
+    final text = await _transcribe(
+      audioBytes: audioBytes,
+      filename: filename,
+      region: region,
+    );
+    if (text != null) await ask(text);
+  }
+
+  /// Transcribes the learner reading [expected] aloud and compares it word by
+  /// word. Returns null (with the error state set) when transcription fails.
+  Future<PronunciationResult?> checkPronunciation({
+    required String expected,
+    required List<int> audioBytes,
+    required String filename,
+    String region = 'eu1',
+  }) async {
+    final heard = await _transcribe(
+      audioBytes: audioBytes,
+      filename: filename,
+      region: region,
+    );
+    if (heard == null) return null;
+    // Back to the previous view: no new lesson was requested.
+    status = response != null ? TeacherStatus.success : TeacherStatus.idle;
+    notifyListeners();
+    return comparePronunciation(expected, heard);
   }
 
   /// Ask the teacher a text question, optionally with a photo.
