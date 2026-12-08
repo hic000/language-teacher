@@ -185,7 +185,10 @@ class _VocabularyBankScreenState extends State<VocabularyBankScreen> {
                               ),
                             );
                           },
-                          child: VocabularyCardWidget(card: card),
+                          child: InkWell(
+                            onTap: () => _editCard(store, card),
+                            child: VocabularyCardWidget(card: card),
+                          ),
                         );
                       },
                     ),
@@ -196,8 +199,40 @@ class _VocabularyBankScreenState extends State<VocabularyBankScreen> {
     );
   }
 
-  Future<void> _exportCsv(VocabularyStore store) async {
-    final messenger = ScaffoldMessenger.of(context);
+  /// Opens the edit sheet for [card]. The id is word+language, so a rename
+  /// moves the card to its new key (unless that word already exists, in which
+  /// case the most advanced SRS state wins and the old key is dropped).
+  Future<void> _editCard(VocabularyStore store, VocabularyCard card) async {
+    final result = await showDialog<_CardEdit>(
+      context: context,
+      builder: (_) => _EditCardDialog(card: card),
+    );
+    if (result == null || !mounted) return;
+
+    final newId = VocabularyCard.idFor(result.word, card.targetLanguage);
+    store.upsert(
+      VocabularyCard(
+        id: newId,
+        word: result.word,
+        phonetic: result.phonetic,
+        meaning: result.meaning,
+        example: result.example,
+        targetLanguage: card.targetLanguage,
+        motherLanguage: card.motherLanguage,
+        difficulty: card.difficulty,
+        mastery: card.mastery,
+        lastSeen: card.lastSeen,
+        nextReview: card.nextReview,
+        sourceSessionId: card.sourceSessionId,
+      ),
+      keepProgress: true,
+    );
+    if (newId != card.id) store.delete(card.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kelime güncellendi.')));
+  }
+
+  Future<void> _exportCsv(VocabularyStore store) async {    final messenger = ScaffoldMessenger.of(context);
     final cards = store.all;
     if (cards.isEmpty) {
       messenger.showSnackBar(const SnackBar(content: Text('Kelime bankası boş.')));
@@ -340,6 +375,94 @@ class _StatTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Values returned by [_EditCardDialog].
+typedef _CardEdit = ({
+  String word,
+  String phonetic,
+  String meaning,
+  String example,
+});
+
+/// Owns its text controllers: disposing them right after `showDialog` returns
+/// crashes the dialog's exit animation, which still reads them.
+class _EditCardDialog extends StatefulWidget {
+  const _EditCardDialog({required this.card});
+  final VocabularyCard card;
+
+  @override
+  State<_EditCardDialog> createState() => _EditCardDialogState();
+}
+
+class _EditCardDialogState extends State<_EditCardDialog> {
+  late final _word = TextEditingController(text: widget.card.word);
+  late final _phonetic = TextEditingController(text: widget.card.phonetic);
+  late final _meaning = TextEditingController(text: widget.card.meaning);
+  late final _example = TextEditingController(text: widget.card.example);
+
+  bool get _valid =>
+      _word.text.trim().isNotEmpty && _meaning.text.trim().isNotEmpty;
+
+  @override
+  void dispose() {
+    _word.dispose();
+    _phonetic.dispose();
+    _meaning.dispose();
+    _example.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.pop<_CardEdit>(context, (
+      word: _word.text.trim(),
+      phonetic: _phonetic.text.trim(),
+      meaning: _meaning.text.trim(),
+      example: _example.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Kelimeyi düzenle'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _word,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Kelime'),
+            ),
+            TextField(
+              controller: _phonetic,
+              decoration: const InputDecoration(labelText: 'Okunuş'),
+            ),
+            TextField(
+              controller: _meaning,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Anlam'),
+            ),
+            TextField(
+              controller: _example,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Örnek cümle'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          onPressed: _valid ? _save : null,
+          child: const Text('Kaydet'),
+        ),
+      ],
     );
   }
 }

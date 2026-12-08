@@ -1,11 +1,16 @@
 import 'dart:convert';
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../data/api_keys.dart';
+import '../data/backup.dart';
+import '../data/share_text.dart';
 import '../data/translate_provider.dart';
 import '../data/config_mapper.dart';
 import '../models/classic_lang_catalog.dart';
@@ -114,6 +119,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _voiceSection(s),
             const SizedBox(height: 24),
             _goalSection(s),
+            const SizedBox(height: 24),
+            _backupSection(),
             const SizedBox(height: 24),
             if (s.mode == 'batch') ..._batch(context, s) else ..._realtime(context, s),
           ],
@@ -1044,6 +1051,137 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // ---------- backup ----------
+  Widget _backupSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('DATA'),
+        const SizedBox(height: 12),
+        _plainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(Symbols.backup, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Text('Yedekle & geri yükle',
+                    style: AppType.body(size: 15, weight: FontWeight.w500)),
+              ]),
+              const SizedBox(height: 6),
+              Text(
+                  'Kelime bankası, geçmiş, konuşmacılar, istatistikler ve ayarlar tek bir JSON dosyasında.',
+                  style: AppType.body(size: 12, color: AppColors.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                    onPressed: _exportBackup,
+                    icon: const Icon(Symbols.ios_share, size: 18),
+                    label: const Text('Yedek al'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _restoreBackup,
+                    icon: const Icon(Symbols.restore, size: 18),
+                    label: const Text('Geri yükle'),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+
+  Future<void> _exportBackup() async {
+    if (!canShareFiles) {
+      _toast('Paylaşım bu platformda kullanılamıyor.');
+      return;
+    }
+    final boxes = <String, Map<dynamic, dynamic>>{
+      for (final name in backupBoxNames) name: Hive.box(name).toMap(),
+    };
+    await shareTextAsFile(
+      content: encodeBackup(boxes),
+      baseName: 'language-teacher-yedek',
+      extension: 'json',
+    );
+  }
+
+  Future<void> _restoreBackup() async {
+    const group = XTypeGroup(
+      label: 'JSON',
+      extensions: ['json'],
+      uniformTypeIdentifiers: ['public.json'],
+    );
+    final file = await openFile(acceptedTypeGroups: [group]);
+    if (file == null) return;
+
+    Map<String, Map<String, dynamic>> boxes;
+    try {
+      boxes = decodeBackup(await file.readAsString());
+    } on FormatException catch (e) {
+      if (mounted) _toast(e.message);
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yedekten geri yüklensin mi?'),
+        content: const Text(
+            'Mevcut kelime bankası, geçmiş ve ayarlar bu yedekle değiştirilecek. Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('İptal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Geri Yükle'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    for (final entry in boxes.entries) {
+      final box = Hive.box(entry.key);
+      await box.clear();
+      await box.putAll(entry.value);
+    }
+    if (!mounted) return;
+    // The running stores still hold the old data in memory; restarting is the
+    // only safe way to pick the restored boxes up without them overwriting it.
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yedek geri yüklendi'),
+        content:
+            const Text('Değişikliklerin görünmesi için uygulamayı yeniden başlat.'),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+            onPressed: () {
+              Navigator.pop(ctx);
+              SystemNavigator.pop();
+            },
+            child: const Text('Uygulamayı Kapat'),
+          ),
+        ],
+      ),
     );
   }
 
