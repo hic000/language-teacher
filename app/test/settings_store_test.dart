@@ -63,6 +63,15 @@ void main() {
     expect(reloaded.dailyGoal, 20);
   });
 
+  test('the teacher level round-trips and rejects unknown values', () {
+    final s = SettingsStore(box);
+    s.setTeacherLevel('B1');
+    expect(SettingsStore(box).teacherLevel, 'B1');
+
+    box.put('config', jsonEncode({'teacherLevel': 'Z9'}));
+    expect(SettingsStore(box).teacherLevel, 'auto');
+  });
+
   test('a retired Gemini model falls back to the default', () async {
     await box.put('config', jsonEncode({'geminiModel': 'gemini-0-retired'}));
 

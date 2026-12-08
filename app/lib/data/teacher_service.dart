@@ -54,6 +54,7 @@ class TeacherService {
     Uint8List? imageBytes,
     String imageMimeType = 'image/jpeg',
     List<TeacherTurn> history = const [],
+    String level = 'auto',
   }) async {
     final prompt = _buildPrompt(
       question: question,
@@ -100,7 +101,7 @@ class TeacherService {
       },
       'systemInstruction': {
         'parts': [
-          {'text': _systemPrompt(targetLanguage, motherLanguage)}
+          {'text': _systemPrompt(targetLanguage, motherLanguage, level)}
         ]
       },
     });
@@ -145,9 +146,10 @@ class TeacherService {
     return TeacherResponse.fromJson(parsed, sessionId, targetLanguage, motherLanguage);
   }
 
-  static String _systemPrompt(String target, String mother) =>
+  static String _systemPrompt(String target, String mother, String level) =>
       'You are an expert language teacher. '
       'The user is learning $target. Their native language is $mother. '
+      '${level == 'auto' ? '' : "The learner's CEFR level is $level: pitch explanations, vocabulary and example sentences at that level. "}'
       'Always respond with valid JSON matching the requested schema. '
       'Keep explanations concise but pedagogically rich. '
       'Extract 3–8 key vocabulary words from your answer.';

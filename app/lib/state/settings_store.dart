@@ -7,6 +7,7 @@ import '../models/gemini_models.dart';
 import '../models/job_config.dart';
 import '../models/lang_catalog.dart';
 import '../models/speaker_profile.dart';
+import '../models/teacher_level.dart';
 
 /// Persisted transcription settings — the single source of truth that drives
 /// every job. Backed by a Hive box holding one JSON string. Secrets (API keys)
@@ -74,6 +75,8 @@ class SettingsStore extends ChangeNotifier {
   // Teacher language pair (native → learned), persisted so a restart keeps it.
   String teacherMotherLanguage = 'tr';
   String teacherTargetLanguage = 'en';
+  // CEFR level the Teacher pitches its answers to ('auto' = decide itself).
+  String teacherLevel = 'auto';
 
   // ---- persistence ----
   void _load() {
@@ -145,6 +148,8 @@ class SettingsStore extends ChangeNotifier {
       if (teacherTarget != null && LangCatalog.info(teacherTarget) != null) {
         teacherTargetLanguage = teacherTarget;
       }
+      final level = m['teacherLevel'] as String?;
+      if (level != null && teacherLevels.contains(level)) teacherLevel = level;
 
       // v1 → v2 migration: audio filtering shipped (locked) with a destructive
       // default — enabled at threshold 50, which silently filters out ALL
@@ -207,6 +212,7 @@ class SettingsStore extends ChangeNotifier {
         'geminiModel': geminiModel,
         'teacherMotherLanguage': teacherMotherLanguage,
         'teacherTargetLanguage': teacherTargetLanguage,
+        'teacherLevel': teacherLevel,
       };
 
   /// Classic engine (standard/enhanced) vs the next-gen omni-v1.
@@ -261,6 +267,7 @@ class SettingsStore extends ChangeNotifier {
       _commit(() => teacherMotherLanguage = v);
   void setTeacherTargetLanguage(String v) =>
       _commit(() => teacherTargetLanguage = v);
+  void setTeacherLevel(String v) => _commit(() => teacherLevel = v);
 
   /// Immutable snapshot for one job. [speakers] = the enrolled profiles to
   /// identify (callers pass SpeakerStore.profiles; the list is copied so

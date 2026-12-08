@@ -158,6 +158,58 @@ void main() {
       service.dispose();
     });
 
+    test('the CEFR level is included in the system instruction only when set', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final mockClient = MockClient((req) async {
+        bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {
+                      'text': jsonEncode({
+                        'target_language': 'en',
+                        'translation_of_question': '',
+                        'explanation': 'ok',
+                        'target_language_response': 'ok',
+                        'vocabulary': <Map<String, dynamic>>[],
+                        'examples': <String>[],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final service = TeacherService(apiKey: 'k', httpClient: mockClient);
+      await service.ask(
+        question: 'q',
+        targetLanguage: 'en',
+        motherLanguage: 'tr',
+        sessionId: 's8',
+        level: 'B1',
+      );
+      await service.ask(
+        question: 'q',
+        targetLanguage: 'en',
+        motherLanguage: 'tr',
+        sessionId: 's9',
+      );
+
+      String sys(Map<String, dynamic> b) =>
+          b['systemInstruction']['parts'][0]['text'] as String;
+      expect(sys(bodies[0]), contains('B1'));
+      expect(sys(bodies[1]), isNot(contains('CEFR')));
+      service.dispose();
+    });
+
     test('maps network failures to a friendly TeacherException', () async {
       final mockClient = MockClient((_) async {
         throw http.ClientException('Failed host lookup');

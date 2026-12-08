@@ -17,6 +17,7 @@ import '../models/classic_lang_catalog.dart';
 import '../models/gemini_models.dart';
 import '../models/lang_catalog.dart';
 import '../models/speaker_profile.dart';
+import '../models/teacher_level.dart';
 import '../routes.dart';
 import '../state/settings_store.dart';
 import '../state/speaker_store.dart';
@@ -119,6 +120,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _voiceSection(s),
             const SizedBox(height: 24),
             _goalSection(s),
+            const SizedBox(height: 24),
+            _teacherLevelSection(s),
             const SizedBox(height: 24),
             _backupSection(),
             const SizedBox(height: 24),
@@ -1052,6 +1055,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ],
     );
+  }
+
+  // ---------- Teacher level ----------
+  Widget _teacherLevelSection(SettingsStore s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('TEACHER LEVEL'),
+        const SizedBox(height: 12),
+        _plainCard(
+          child: _rowPicker(
+            title: 'CEFR level',
+            value: teacherLevelLabel(s.teacherLevel),
+            onTap: () => _pickTeacherLevel(context, s),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickTeacherLevel(BuildContext context, SettingsStore s) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Teacher seviyesi', style: AppType.headline(size: 18)),
+            ),
+            for (final l in teacherLevels)
+              ListTile(
+                title: Text(teacherLevelLabel(l), style: AppType.body(size: 16)),
+                trailing: l == s.teacherLevel
+                    ? Icon(Symbols.check, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.pop(ctx, l),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) s.setTeacherLevel(picked);
   }
 
   // ---------- backup ----------

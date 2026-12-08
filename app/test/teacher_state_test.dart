@@ -139,4 +139,13 @@ void main() {
 
     expect(contentsOf(requests.last), hasLength(1));
   });
+
+  test('the saved CEFR level reaches the request', () async {
+    SettingsStore(settingsBox).setTeacherLevel('B1');
+    final s = state();
+    await s.ask('question');
+
+    final sys = requests.last['systemInstruction']['parts'][0]['text'] as String;
+    expect(sys, contains('B1'));
+  });
 }

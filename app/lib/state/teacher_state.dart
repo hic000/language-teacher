@@ -209,6 +209,7 @@ class TeacherState extends ChangeNotifier {
         sessionId: sessionId,
         imageBytes: imageBytes,
         history: List.of(_context),
+        level: _settingsStore?.teacherLevel ?? 'auto',
       );
       response = result;
       status = TeacherStatus.success;
